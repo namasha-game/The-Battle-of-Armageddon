@@ -11103,7 +11103,7 @@ requestAnimationFrame(loop);
         const f = df(e);
         e.tgt = null; e.rtg = null; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.gx = null; e.rt = 0;
         if (f.fl) { if ((e.st == 'go' || e.st == 'orb') && !f.kam) { e.st = 'ret'; e.ocx = null; } continue; }
-        if (f.ship) { e.oz = null; e.sP = null; e.st = 'home'; continue; }
+        if (f.ship) { e.oz = null; e.sP = null; e.tx = null; e.ty = null; e._ox = null; e._oy = null; e.st = 'home'; continue; }
         const h = homeOf(e); if (!h) continue;
         if (!grp.has(h)) grp.set(h, []);
         grp.get(h).push(e);
@@ -11196,7 +11196,7 @@ requestAnimationFrame(loop);
       for (const [ix, e] of valid.entries()) {
         const f = df(e);
         if (e.k == 'art' && c.am && !tg) { e.bx = c.x; e.by = c.y; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; e.rtg = null; }
-        else if ((e.k == 'rep' && fr && fr !== e && (fr.b || !df(fr).fl) && !df(fr).ship) || (e.k == 'rb' && fr && fr !== e && df(fr).ship)) { e.rtg = fr; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; }
+        else if ((e.k == 'rep' && fr && fr !== e && (fr.b || !df(fr).fl) && !df(fr).ship) || (e.k == 'rb' && fr && fr !== e && df(fr).ship)) { e.rtg = fr; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; if (e.k == 'rb') { e.st = 'idle'; e.sP = null; e._ox = null; e._oy = null; } }
         else if (tg && can(f, tg) && (f.rng || f.bomb || f.kam || f.crash) && (!f.sead || window.isDef(tg))) { if (e.k == 'art') { e.bx = null; e.by = null; } e.tgt = tg; e.manT = 1; e.at = null; e.aT = null; e.tx = tg.x; e.ty = tg.y; e.rtg = null; }
         else { if (e.k == 'art') { e.bx = null; e.by = null; } e.tgt = null; e.manT = 0; e.at = null; e.aT = null; e.rtg = null; if (!finXY(c)) continue; const p = FM2(ix, valid.length, c.x, c.y, f); e.tx = p[0]; e.ty = p[1]; }
         e.mnA = 0; e.am = c.am ? 1 : 0; e.pw = null; e.pt = 0; e.ins = 0;
