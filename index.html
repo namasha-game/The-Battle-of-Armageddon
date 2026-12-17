@@ -4647,7 +4647,7 @@ function promote(u) {
     const f = df(u), base = (!u.b && !f.fl && !f.ship && window.DOC && window.DOC[u.team] === 'armor') ? Math.round(f.hp * 1.15) : f.hp;
     const nm = Math.round(base * (1 + nv * .2));
     u.hp = Math.min(nm, u.hp + Math.round(base * .25)); u.mh = nm;
-    FX.push({ x: u.x, y: u.y, vx: 0, vy: 0, l: .8, m: .8, r: 28, c: '#ffcf4a', ring: 1 });
+    addRing(u.x, u.y, 28, '#ffcf4a', .8, u.team);
     msgT(u.team, '⭐ واحد تو به درجهٔ ' + (nv == 2 ? 'نخبه (⭐⭐)' : 'درجه‌دار (⭐)') + ' ارتقا یافت!');
   }
 }
@@ -4703,43 +4703,106 @@ function nkFx(px, py) {
   flash('☢️ انفجار اتمی!');
 }
 
-function bfx(px, py, r, big) {
+function addSmk(px, py, dur, team) {
+  const tm_ = (team === 0 || team === 1) ? team : -1;
+  SMK.push({ x: px, y: py, t: dur, team: tm_ });
+  if (window.pushEV) window.pushEV(['smk', Math.round(px), Math.round(py), dur, tm_]);
+}
+
+function addRing(px, py, r, c, l, team, sfxKind) {
+  const own = team === 0, vis0 = !started || own || ptVis(0, px, py);
+  if (vis0) {
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l, m: l, r, c, ring: 1, vis: own ? 1 : 0 });
+    if (own && window.SFX) {
+      if (sfxKind === 'build') SFX.build();
+      else if (sfxKind === 'ui') SFX.ui(1);
+      else if (sfxKind === 'emp') SFX.intel('emp');
+      else if (sfxKind === 'scan') SFX.intel('scan');
+    }
+  }
+  if (window.pushEV) window.pushEV(['rg', Math.round(px), Math.round(py), Math.round(r), c, Math.round(l * 100), (team === 0 || team === 1) ? team : -1, sfxKind || 0]);
+}
+
+function launchFx(px, py, kind, team, ang) {
+  const own = team === 0, vis0 = !started || own || ptVis(0, px, py), v = own ? 1 : 0;
+  if (vis0) {
+    if (kind === 'hyp') {
+      if (window.SFX) SFX.msl(px, py, 'hyp');
+      for (let i = 0; i < 18; i++) {
+        const a = Math.random() * PI * 2, s = 22 + Math.random() * 62;
+        FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .95 + Math.random() * .4, m: 1.35, r: 6 + Math.random() * 7, c: i % 3 ? 'rgba(225,222,216,.75)' : '#f2b862', vis: v });
+      }
+    } else if (kind === 'clu') {
+      if (window.SFX) SFX.msl(px, py, 'clu');
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * PI * 2, s = 18 + Math.random() * 54;
+        FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .9 + Math.random() * .4, m: 1.3, r: 6 + Math.random() * 6, c: i % 3 ? 'rgba(218,214,206,.72)' : '#e6a856', vis: v });
+      }
+    } else if (kind === 'reg') {
+      if (window.SFX) SFX.msl(px, py, 'reg');
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * PI * 2, s = 14 + Math.random() * 40;
+        FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .75 + Math.random() * .3, m: 1.05, r: 5 + Math.random() * 5, c: i % 3 ? 'rgba(222,220,214,.68)' : '#e6a856', vis: v });
+      }
+    } else if (kind === 'zw') {
+      for (let j = 0; j < 8; j++) {
+        const b = Math.random() * PI * 2, sp = 20 + Math.random() * 50;
+        FX.push({ x: px, y: py, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, l: .7, m: .7, r: 5 + Math.random() * 5, c: j % 3 ? '#e9ecee' : '#ffd9a0', vis: v });
+      }
+    } else if (kind === 'art') {
+      const a0 = Number.isFinite(ang) ? ang : 0;
+      for (let i = 0; i < 7; i++) {
+        FX.push({ x: px, y: py, vx: Math.cos(a0 + (Math.random() - .5) * .65) * (28 + Math.random() * 40), vy: Math.sin(a0 + (Math.random() - .5) * .65) * (28 + Math.random() * 40), l: .52, m: .52, r: 4.5 + Math.random() * 3.5, c: 'rgba(222,216,204,.68)', sm: 1, vis: v });
+      }
+      if (window.SFX) SFX.gun(px, py, 1);
+    } else if (kind === 'sub') {
+      if (window.SFX) SFX.msl(px, py, 'reg');
+    }
+  }
+  if (window.pushEV) window.pushEV(['lf', Math.round(px * 10) / 10, Math.round(py * 10) / 10, kind, (team === 0 || team === 1) ? team : -1, ang != null ? Math.round(ang * 100) : 0]);
+}
+
+function bfx(px, py, r, big, team) {
+  const tm = (team === 0 || team === 1) ? team : -1;
   if (r >= 900) {
     nkFx(px, py);
-    if (window.pushEV) window.pushEV(['b', Math.round(px * 10) / 10, Math.round(py * 10) / 10, r, 1]);
+    if (window.pushEV) window.pushEV(['b', Math.round(px * 10) / 10, Math.round(py * 10) / 10, r, 1, tm]);
     return;
   }
   big = big || r >= 40;
-  if (window.SFX) SFX.exp(px, py, r, 0);
-  const n = Math.min(30, 8 + ((r / 3) | 0)), z = big ? 1.3 : 1;
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * PI * 2, s = Math.random() * r * 2.4, q = i % 5, L = (q == 4 ? 1.6 : .8) * z;
-    FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: L, m: L, r: r * (q == 4 ? .55 : .28 + Math.random() * .3), c: ['#fff1a8', '#ffb43a', '#ee6a2c', '#b53a22', '#3b3532'][q] });
-  }
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .3, m: .3, r: r * 1.5, c: '#fffbe0' });
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .6, m: .6, r: r * 1.1, c: 'rgba(255,235,190,.9)', ring: 1 });
-  if (big) {
-    FX.push({ x: px, y: py, vx: 0, vy: 0, l: 1, m: 1, r: r * 1.5, c: 'rgba(255,200,120,.7)', ring: 1 });
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * PI * 2, s = r * (2 + Math.random() * 3);
-      FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .55 + Math.random() * .35, m: .9, r: 2.2, c: '#ffd27a', spk: 1 });
+  const own = tm === 0, vis0 = !started || own || ptVis(0, px, py), v = own ? 1 : 0;
+  if (vis0) {
+    if (big && !wat(px, py)) crater(px, py, r);
+    if (window.SFX) SFX.exp(px, py, r, 0);
+    const n = Math.min(30, 8 + ((r / 3) | 0)), z = big ? 1.3 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * PI * 2, s = Math.random() * r * 2.4, q = i % 5, L = (q == 4 ? 1.6 : .8) * z;
+      FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: L, m: L, r: r * (q == 4 ? .55 : .28 + Math.random() * .3), c: ['#fff1a8', '#ffb43a', '#ee6a2c', '#b53a22', '#3b3532'][q], vis: v });
     }
-    if (!wat(px, py)) crater(px, py, r);
-    if (px > cam.x && px < cam.x + W / Z && py > cam.y && py < cam.y + H / Z) sk = Math.max(sk, r >= 70 ? .9 : .45);
-  }
-  if (FX.length < QL.fx) {
-    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .55, m: .55, r: r * 2.2, c: 'rgba(255,150,50,.55)' });
-    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .5, m: .5, r: r * .95, c: '#fff4c0' });
-    for (let i = 0; i < (big ? 14 : 6); i++) {
-      const a = Math.random() * PI * 2, sp = r * (3 + Math.random() * 6);
-      FX.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: .9 + Math.random() * .6, m: 1.5, r: 1.4 + Math.random() * (big ? 2.6 : 1.6), c: ['#2b2622', '#5a4a3a', '#7c7468'][i % 3], deb: 1, s: Math.random() * 2 - 1 });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .3, m: .3, r: r * 1.5, c: '#fffbe0', vis: v });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .6, m: .6, r: r * 1.1, c: 'rgba(255,235,190,.9)', ring: 1, vis: v });
+    if (big) {
+      FX.push({ x: px, y: py, vx: 0, vy: 0, l: 1, m: 1, r: r * 1.5, c: 'rgba(255,200,120,.7)', ring: 1, vis: v });
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * PI * 2, s = r * (2 + Math.random() * 3);
+        FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .55 + Math.random() * .35, m: .9, r: 2.2, c: '#ffd27a', spk: 1, vis: v });
+      }
+      if (px > cam.x && px < cam.x + W / Z && py > cam.y && py < cam.y + H / Z) sk = Math.max(sk, r >= 70 ? .9 : .45);
     }
-    if (QL.sm) for (let i = 0; i < (big ? 5 : 2); i++) {
-      const a = Math.random() * PI * 2, sp = 6 + Math.random() * 14;
-      FX.push({ x: px + Math.cos(a) * r * .3, y: py + Math.sin(a) * r * .3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, l: 2 + Math.random() * .8, m: 2.8, r: r * (.32 + Math.random() * .2), c: 'rgba(52,47,44,.6)', sm: 1 });
+    if (FX.length < QL.fx) {
+      FX.push({ x: px, y: py, vx: 0, vy: 0, l: .55, m: .55, r: r * 2.2, c: 'rgba(255,150,50,.55)', vis: v });
+      FX.push({ x: px, y: py, vx: 0, vy: 0, l: .5, m: .5, r: r * .95, c: '#fff4c0', vis: v });
+      for (let i = 0; i < (big ? 14 : 6); i++) {
+        const a = Math.random() * PI * 2, sp = r * (3 + Math.random() * 6);
+        FX.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: .9 + Math.random() * .6, m: 1.5, r: 1.4 + Math.random() * (big ? 2.6 : 1.6), c: ['#2b2622', '#5a4a3a', '#7c7468'][i % 3], deb: 1, s: Math.random() * 2 - 1, vis: v });
+      }
+      if (QL.sm) for (let i = 0; i < (big ? 5 : 2); i++) {
+        const a = Math.random() * PI * 2, sp = 6 + Math.random() * 14;
+        FX.push({ x: px + Math.cos(a) * r * .3, y: py + Math.sin(a) * r * .3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, l: 2 + Math.random() * .8, m: 2.8, r: r * (.32 + Math.random() * .2), c: 'rgba(52,47,44,.6)', sm: 1, vis: v });
+      }
     }
   }
-  if (window.pushEV) window.pushEV(['b', Math.round(px * 10) / 10, Math.round(py * 10) / 10, r, big ? 1 : 0]);
+  if (window.pushEV) window.pushEV(['b', Math.round(px * 10) / 10, Math.round(py * 10) / 10, r, big ? 1 : 0, tm]);
 }
 
 function hit(t, d, atkT, splash) {
@@ -4768,18 +4831,19 @@ function kill(e) {
   e.dead = 1; e.hp = 0;
   if (!e.b && df(e).ship) {
     const big = e.k === 'cv';
-    bfx(e.x, e.y, big ? 70 : 32, big);
-    for (let i = 0; i < (big ? 3 : 1); i++) FX.push({ x: e.x, y: e.y, vx: 0, vy: 0, l: .9 + i * .3, m: .9 + i * .3, r: (big ? 60 : 30) + i * 34, c: '#dff6ff', ring: 1 });
+    bfx(e.x, e.y, big ? 70 : 32, big, e.team);
+    for (let i = 0; i < (big ? 3 : 1); i++) addRing(e.x, e.y, (big ? 60 : 30) + i * 34, '#dff6ff', .9 + i * .3, e.team);
   } else {
-    bfx(e.x, e.y, e.b ? 50 : 22);
+    bfx(e.x, e.y, e.b ? 50 : 22, 0, e.team);
   }
-  if (e.b) SMK.push({ x: e.x, y: e.y, t: 9 });
+  if (e.b) addSmk(e.x, e.y, 9, e.team);
   if (e.k === 'sup') {
     const prevK = lastKiller; lastKiller = null;
-    boom(e.x, e.y, 125, 165, -1, 1);
+    boom(e.x, e.y, 125, 165, -1, 1, e.team);
     lastKiller = prevK;
-    SMK.push({ x: e.x, y: e.y, t: 7 });
-    if (e.x >= cam.x - 100 && e.x <= cam.x + W / Z + 100 && e.y >= cam.y - 100 && e.y <= cam.y + H / Z + 100) flash('💥 انفجار زنجیره‌ای کامیون تدارکات!');
+    addSmk(e.x, e.y, 7, e.team);
+    if ((e.team === 0 || ptVis(0, e.x, e.y)) && e.x >= cam.x - 100 && e.x <= cam.x + W / Z + 100 && e.y >= cam.y - 100 && e.y <= cam.y + H / Z + 100) flash('💥 انفجار زنجیره‌ای کامیون تدارکات!');
+    if (window.bcMsg && (e.team === 1 || ptVis(1, e.x, e.y))) window.bcMsg(1, '💥 انفجار زنجیره‌ای کامیون تدارکات!');
   }
   if (wasCarrierOrAir) {
     for (const o of E) if (!o.dead && o.home === e && o.st === 'idle') { o.hp = 0; kill(o); }
@@ -4794,8 +4858,8 @@ function kill(e) {
   if (e.b && !over && !E.some(o => o.team == e.team && o.b && !o.dead)) endGame(e.team == 1);
 }
 
-function boom(px, py, r, d, team, big) {
-  bfx(px, py, r, big);
+function boom(px, py, r, d, team, big, fxTeam) {
+  bfx(px, py, r, big, fxTeam != null ? fxTeam : team);
   for (const o of E) {
     if (o.team == team || o.dead || (df(o).fl && !o.b)) continue;
     const q = H2(o.x - px, o.y - py);
@@ -4834,9 +4898,9 @@ function shoot(e, t, f) {
     const isSub = t.k === 'sub', d_ = f.dmg * (isSub ? 2 : 1) * (1 + (e.vt || 0) * .15);
     const sx = e.x + Math.cos(e.a) * 24, sy = e.y + Math.sin(e.a) * 24;
     lastKiller = e; hit(t, d_, e.team); lastKiller = null;
-    TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: .28, c: isSub ? '#9be0f0' : '#ffd28a', w: 2.5 });
-    bfx(t.x + (Math.random() - .5) * 10, t.y + (Math.random() - .5) * 10, isSub ? 28 : 16, 0);
-    if (window.SFX) SFX.gun(sx, sy, isSub ? 1 : 0);
+    TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: .28, c: isSub ? '#9be0f0' : '#ffd28a', w: 2.5, team: e.team });
+    bfx(t.x + (Math.random() - .5) * 10, t.y + (Math.random() - .5) * 10, isSub ? 28 : 16, 0, e.team);
+    if (window.SFX && (!started || e.team === 0 || ptVis(0, sx, sy))) SFX.gun(sx, sy, isSub ? 1 : 0);
     return;
   }
   if (e.k === 'art') {
@@ -4844,10 +4908,7 @@ function shoot(e, t, f) {
     const tx_ = t.x + (R() - .5) * 26, ty_ = t.y + (R() - .5) * 26;
     const ft_ = Math.max(.75, Math.min(3.6, H2(tx_ - sx, ty_ - sy) / 1600 + .55));
     BB.push({ x0: sx, y0: sy, x: tx_, y: ty_, t: ft_, T: ft_, team: e.team, r: f.splash || 62, d: f.dmg * (1 + (e.vt || 0) * .15), a: e.ta, src: e });
-    for (let i = 0; i < 7; i++) {
-      FX.push({ x: sx, y: sy, vx: Math.cos(e.ta + (Math.random() - .5) * .65) * (28 + Math.random() * 40), vy: Math.sin(e.ta + (Math.random() - .5) * .65) * (28 + Math.random() * 40), l: .52, m: .52, r: 4.5 + Math.random() * 3.5, c: 'rgba(222,216,204,.68)', sm: 1 });
-    }
-    if (window.SFX) SFX.gun(sx, sy, 1);
+    launchFx(sx, sy, 'art', e.team, e.ta);
     return;
   }
   if (e.k === 'atg') {
@@ -4855,26 +4916,26 @@ function shoot(e, t, f) {
     const d_ = (isArm ? (f.armorDmg || 72) : f.dmg) * (1 + (e.vt || 0) * .15);
     const sx = e.x + Math.cos(e.ta) * 20, sy = e.y + Math.sin(e.ta) * 20;
     lastKiller = e; hit(t, d_, e.team); lastKiller = null;
-    TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: .26, c: '#ffd27a', w: 2.6 });
-    bfx(t.x + (Math.random() - .5) * 8, t.y + (Math.random() - .5) * 8, isArm ? 22 : 13, 0);
-    if (window.SFX) SFX.aa(sx, sy);
+    TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: .26, c: '#ffd27a', w: 2.6, team: e.team, sfx: 2 });
+    bfx(t.x + (Math.random() - .5) * 8, t.y + (Math.random() - .5) * 8, isArm ? 22 : 13, 0, e.team);
+    if (window.SFX && (!started || e.team === 0 || ptVis(0, sx, sy))) SFX.aa(sx, sy);
     return;
   }
   if (e.k === 'sub') {
     e.srT = performance.now() + 3500;
     const sx = e.x + Math.cos(e.a) * 32, sy = e.y + Math.sin(e.a) * 32;
     BB.push({ x0: sx, y0: sy, x: t.x, y: t.y, t: .5, T: .5, team: e.team, r: 34, d: f.dmg * (1 + (e.vt || 0) * .15), a: e.ta, src: e });
-    TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: .36, c: 'rgba(170,225,240,.65)', w: 2.5 });
-    if (window.SFX) SFX.msl(sx, sy, 'reg');
+    TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: .36, c: 'rgba(170,225,240,.65)', w: 2.5, team: e.team, noSfx: 1 });
+    launchFx(sx, sy, 'sub', e.team);
     return;
   }
   lastKiller = e;
   hit(t, f.dmg * (1 + (e.vt || 0) * .15), e.team);
   lastKiller = null;
   const mz = (!e.b && !f.fl) ? 28 : 0, sx = e.x + Math.cos(e.ta) * mz, sy = e.y + Math.sin(e.ta) * mz;
-  TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: f.fl ? .25 : .12, c: e.team ? '#ffb36b' : '#cfe9ff', w: f.fl ? 2 : 3 });
-  if (window.SFX) SFX.gun(sx, sy, e.k === 'tank' || e.k === 'pd');
-  bfx(t.x + Math.random() * 10 - 5, t.y + Math.random() * 10 - 5, f.fl ? 15 : f.hitA && !f.hitG ? 9 : 12);
+  TR.push({ x: sx, y: sy, X: t.x, Y: t.y, l: f.fl ? .25 : .12, c: e.team ? '#ffb36b' : '#cfe9ff', w: f.fl ? 2 : 3, team: e.team });
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, sx, sy))) SFX.gun(sx, sy, e.k === 'tank' || e.k === 'pd');
+  bfx(t.x + Math.random() * 10 - 5, t.y + Math.random() * 10 - 5, f.fl ? 15 : f.hitA && !f.hitG ? 9 : 12, 0, e.team);
 }
 
 function drop(e, f) {
@@ -4893,31 +4954,19 @@ function launch(t, b, tx, ty) {
     b.mcd = Math.round(45 * cdM);
     const dist = H2(tx - b.x, ty - b.y);
     M.push({ team: t, x0: b.x, y0: b.y, x1: tx, y1: ty, t: 0, hp: 150, mh: 150, T: Math.max(2.6, dist / 330 + 1.0), hy: 1, src: b });
-    if (window.SFX) SFX.msl(b.x, b.y, 'hyp');
-    for (let i = 0; i < 18; i++) {
-      const a = Math.random() * PI * 2, s = 22 + Math.random() * 62;
-      FX.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .95 + Math.random() * .4, m: 1.35, r: 6 + Math.random() * 7, c: i % 3 ? 'rgba(225,222,216,.75)' : '#f2b862' });
-    }
+    launchFx(b.x, b.y, 'hyp', t);
     return;
   }
   if (b.k == 'clu') {
     b.mcd = Math.round(65 * cdM);
     const dist = H2(tx - b.x, ty - b.y);
     M.push({ team: t, x0: b.x, y0: b.y, x1: tx, y1: ty, t: 0, hp: 200, mh: 200, T: Math.max(2.8, dist / 230 + 1.3), cl: 1, src: b });
-    if (window.SFX) SFX.msl(b.x, b.y, 'clu');
-    for (let i = 0; i < 16; i++) {
-      const a = Math.random() * PI * 2, s = 18 + Math.random() * 54;
-      FX.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .9 + Math.random() * .4, m: 1.3, r: 6 + Math.random() * 6, c: i % 3 ? 'rgba(218,214,206,.72)' : '#e6a856' });
-    }
+    launchFx(b.x, b.y, 'clu', t);
     return;
   }
   b.mcd = Math.round(30 * cdM);
   M.push({ team: t, x0: b.x, y0: b.y, x1: tx, y1: ty, t: 0, hp: 80, mh: 80, T: H2(tx - b.x, ty - b.y) / 380 + .9, cl: 0, src: b });
-  if (window.SFX) SFX.msl(b.x, b.y, 'reg');
-  for (let i = 0; i < 10; i++) {
-    const a = Math.random() * PI * 2, s = 14 + Math.random() * 40;
-    FX.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .75 + Math.random() * .3, m: 1.05, r: 5 + Math.random() * 5, c: i % 3 ? 'rgba(222,220,214,.68)' : '#e6a856' });
-  }
+  launchFx(b.x, b.y, 'reg', t);
 }
 
 window.launchNuke = (t, b, tx, ty) => {
@@ -4926,6 +4975,7 @@ window.launchNuke = (t, b, tx, ty) => {
   if (started && window.STATS && STATS.teams[t]) STATS.teams[t].msl++;
   tx = Math.max(0, Math.min(WW, tx)); ty = Math.max(0, Math.min(WH, ty));
   M.push({ team: t, x0: b.x, y0: b.y, x1: tx, y1: ty, t: 0, hp: 3000, mh: 3000, T: Math.max(6, H2(tx - b.x, ty - b.y) / 220 + 3), nk: 1 });
+  launchFx(b.x, b.y, 'clu', t);
   if (t === 0 && window.bcMsg) window.bcMsg(1, '☢️ هشدار! موشک اتمی در راه است');
   else if (t === 1) flash('☢️ هشدار! موشک اتمی دشمن در راه است');
 };
@@ -5100,10 +5150,7 @@ function zwFire(e, o) {
   const sx = e.x + c * lx - sn * ly, sy = e.y + sn * lx + c * ly;
   M.push({ team: e.team, x0: sx, y0: sy, x1: o.x, y1: o.y, t: 0, T: H2(o.x - sx, o.y - sy) / CR_SP + .2, hp: 26, mh: 26, cr: 1, tt: o, src: e });
   e.zf = .18;
-  for (let j = 0; j < 8; j++) {
-    const b = Math.random() * PI * 2, sp = 20 + Math.random() * 50;
-    FX.push({ x: sx, y: sy, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, l: .7, m: .7, r: 5 + Math.random() * 5, c: j % 3 ? '#e9ecee' : '#ffd9a0' });
-  }
+  launchFx(sx, sy, 'zw', e.team);
 }
 
 function zwLaser(e, dt) {
@@ -5127,14 +5174,16 @@ function zwLaser(e, dt) {
   let tx, ty;
   if (bm) {
     const q = mpos(bm); tx = q[0]; ty = q[1]; bm.hp -= 170 * dt;
-    if (bm.hp <= 0) { bm.dead = 1; if (!bm.sub) promote(e); bfx(tx, ty, bm.sub ? 18 : bm.cl ? 48 : 30); }
+    if (bm.hp <= 0) { bm.dead = 1; if (!bm.sub) promote(e); bfx(tx, ty, bm.sub ? 18 : bm.cl ? 48 : 30, 0, bm.team); }
   } else {
     tx = ao.x; ty = ao.y; lastKiller = e; hit(ao, 105 * dt, e.team); lastKiller = null;
   }
   e.zl = .12;
-  TR.push({ x: ex, y: ey, X: tx, Y: ty, l: .07, c: 'rgba(90,220,255,.4)', w: 6 });
-  TR.push({ x: ex, y: ey, X: tx, Y: ty, l: .07, c: '#d8fbff', w: 2 });
-  if (Math.random() < dt * 9) bfx(tx + Math.random() * 8 - 4, ty + Math.random() * 8 - 4, 7);
+  const _zNow = performance.now(), _zSkipMp = (_zNow - (e._zlt || 0)) < 55;
+  if (!_zSkipMp) e._zlt = _zNow;
+  TR.push({ x: ex, y: ey, X: tx, Y: ty, l: .07, c: 'rgba(90,220,255,.4)', w: 6, noSfx: 1, team: e.team, _mp: _zSkipMp ? 1 : 0 });
+  TR.push({ x: ex, y: ey, X: tx, Y: ty, l: .07, c: '#d8fbff', w: 2, noSfx: 1, team: e.team, _mp: _zSkipMp ? 1 : 0 });
+  if (Math.random() < dt * 9) bfx(tx + Math.random() * 8 - 4, ty + Math.random() * 8 - 4, 7, 0, e.team);
 }
 
 function zwTick(e, dt) {
@@ -5222,10 +5271,10 @@ function gnd(e, dt) {
   const f = df(e);
   if (f.ship) return shipAI(e, dt);
   if (!e.sk && !e.dead && wat(e.x, e.y)) {
-    FX.push({ x: e.x, y: e.y, vx: 0, vy: 0, l: .9, m: .9, r: 20, c: '#dff6ff', ring: 1 });
+    addRing(e.x, e.y, 20, '#dff6ff', .9, e.team);
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * PI * 2, s = 30 + Math.random() * 60;
-      FX.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .7, m: .7, r: 3 + Math.random() * 4, c: '#e8f8ff' });
+      FX.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .7, m: .7, r: 3 + Math.random() * 4, c: '#e8f8ff', vis: e.team === 0 ? 1 : 0 });
     }
     e.sk = .01;
     return;
@@ -5236,7 +5285,7 @@ function gnd(e, dt) {
       e.dead = 1;
       if (started && window.STATS && STATS.teams[e.team]) STATS.teams[e.team].uLost++;
     }
-    if (Math.random() < .4) FX.push({ x: e.x + Math.random() * 24 - 12, y: e.y + Math.random() * 24 - 12, vx: 0, vy: 0, l: .5, m: .5, r: 6, c: '#e8f8ff' });
+    if (Math.random() < .4) FX.push({ x: e.x + Math.random() * 24 - 12, y: e.y + Math.random() * 24 - 12, vx: 0, vy: 0, l: .5, m: .5, r: 6, c: '#e8f8ff', vis: e.team === 0 ? 1 : 0 });
     return;
   }
   if (e.hk > 0) { e.rbeam = 0; if (e.rec > 0) e.rec = Math.max(0, e.rec - dt * 4.5); return; }
@@ -5311,7 +5360,7 @@ function crash(e, dt) {
   e.y = Math.max(8, Math.min(WH - 8, e.y + Math.sin(e.cdir) * v * dt));
   if (t < 1) e.a = e.cdir + Math.sin(t * 10) * .5 * t; else e.a += e.spn * dt * (1 + (t - 1) * .9);
   if (t >= CR_T) {
-    bfx(e.x, e.y, 66, 1); bfx(e.x + 16, e.y - 10, 30); bfx(e.x - 18, e.y + 12, 26);
+    bfx(e.x, e.y, 66, 1, e.team); bfx(e.x + 16, e.y - 10, 30, 0, e.team); bfx(e.x - 18, e.y + 12, 26, 0, e.team);
     if (e.ck && !e.ck.dead && e.ck.team !== e.team) promote(e.ck);
     e.hp = 0; kill(e);
   }
@@ -5321,18 +5370,18 @@ function _fireSead(e, dt_, f) {
   e.cd = f.cd; e.ammo--;
   lastKiller = e; hit(dt_, f.dmg * (1 + (e.vt || 0) * .15), e.team); lastKiller = null;
   if (!dt_.dead) dt_.empT = Math.max(dt_.empT || 0, 2.5);
-  TR.push({ x: e.x, y: e.y, X: dt_.x, Y: dt_.y, l: .32, c: '#ffe08a', w: 2.8 });
-  bfx(dt_.x, dt_.y, 26, 0);
-  if (window.SFX) SFX.aa(e.x, e.y);
+  TR.push({ x: e.x, y: e.y, X: dt_.x, Y: dt_.y, l: .32, c: '#ffe08a', w: 2.8, team: e.team, sfx: 2 });
+  bfx(dt_.x, dt_.y, 26, 0, e.team);
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, e.x, e.y))) SFX.aa(e.x, e.y);
 }
 
 function _fireHeli(e, o, f) {
   e.cd = f.cd; e.ammo--;
   lastKiller = e; hit(o, f.dmg * (1 + (e.vt || 0) * .15), e.team); lastKiller = null;
   const hx_ = e.x + Math.cos(e.a) * 18, hy_ = e.y + Math.sin(e.a) * 18;
-  TR.push({ x: hx_, y: hy_, X: o.x, Y: o.y, l: .18, c: '#ffb85c', w: 2.2 });
-  bfx(o.x + (Math.random() - .5) * 10, o.y + (Math.random() - .5) * 10, 14, 0);
-  if (window.SFX) SFX.gun(e.x, e.y, 0);
+  TR.push({ x: hx_, y: hy_, X: o.x, Y: o.y, l: .18, c: '#ffb85c', w: 2.2, team: e.team });
+  bfx(o.x + (Math.random() - .5) * 10, o.y + (Math.random() - .5) * 10, 14, 0, e.team);
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, e.x, e.y))) SFX.gun(e.x, e.y, 0);
 }
 
 function fly(e, dt) {
@@ -5427,8 +5476,8 @@ function fly(e, dt) {
       if (d < 34) {
         const ix = t ? t.x : e.tx, iy = t ? t.y : e.ty;
         lastKiller = e; boom(ix, iy, 135, 540 * (1 + (e.vt || 0) * .15), e.team, 1); lastKiller = null;
-        bfx(ix + 22, iy - 14, 48, 1); bfx(ix - 20, iy + 16, 44, 1);
-        SMK.push({ x: ix, y: iy, t: 10 });
+        bfx(ix + 22, iy - 14, 48, 1, e.team); bfx(ix - 20, iy + 16, 44, 1, e.team);
+        addSmk(ix, iy, 10, e.team);
         e.dead = 1; e.hp = 0;
         if (started && window.STATS && STATS.teams[e.team]) STATS.teams[e.team].uLost++;
       } else if (!t && d < 95) {
@@ -5510,32 +5559,36 @@ function mpos(m, tOv) {
 }
 
 /* افکت انفجار جداسازی مرحلهٔ اول و شتاب‌گیری هایپرسونیک مرحلهٔ دوم (فتاح) */
-function hypSepFx(px, py, ang) {
+function hypSepFx(px, py, ang, team) {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return;
   const a0 = Number.isFinite(ang) ? ang : 0;
-  if (window.SFX) SFX.hypBoom(px, py);
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .32, m: .32, r: 54, c: '#fff6d8' });
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .65, m: .65, r: 58, c: 'rgba(255,215,145,.92)', ring: 1 });
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .95, m: .95, r: 86, c: 'rgba(195,195,190,.6)', ring: 1 });
-  const bx = -Math.cos(a0), by = -Math.sin(a0);
-  for (let i = 0; i < 18; i++) {
-    const a = a0 + PI + (Math.random() - .5) * 2.2, s = 40 + Math.random() * 140, q = i % 4;
-    FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .85 + Math.random() * .55, m: 1.4, r: 10 + Math.random() * 12, c: ['#fff0b8', '#eb9334', '#4d4a46', '#7a7874'][q], sm: q >= 2 ? 1 : 0 });
+  const tm = (team === 0 || team === 1) ? team : -1;
+  const own = tm === 0, vis0 = !started || own || ptVis(0, px, py), v = own ? 1 : 0;
+  if (vis0) {
+    if (window.SFX) SFX.hypBoom(px, py);
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .32, m: .32, r: 54, c: '#fff6d8', vis: v });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .65, m: .65, r: 58, c: 'rgba(255,215,145,.92)', ring: 1, vis: v });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .95, m: .95, r: 86, c: 'rgba(195,195,190,.6)', ring: 1, vis: v });
+    const bx = -Math.cos(a0), by = -Math.sin(a0);
+    for (let i = 0; i < 18; i++) {
+      const a = a0 + PI + (Math.random() - .5) * 2.2, s = 40 + Math.random() * 140, q = i % 4;
+      FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .85 + Math.random() * .55, m: 1.4, r: 10 + Math.random() * 12, c: ['#fff0b8', '#eb9334', '#4d4a46', '#7a7874'][q], sm: q >= 2 ? 1 : 0, vis: v });
+    }
+    /* لاشهٔ مرحلهٔ اول (بوستر جداشده) که به عقب پرتاب می‌شود */
+    for (let i = 0; i < 8; i++) {
+      const s = 55 + Math.random() * 110;
+      FX.push({ x: px, y: py, vx: bx * s + (Math.random() - .5) * 45, vy: by * s + (Math.random() - .5) * 45, l: 1.1 + Math.random() * .4, m: 1.5, r: 2.5 + Math.random() * 2.4, c: i < 2 ? '#1a1e22' : '#586068', deb: 1, s: Math.random() * 2 - 1, vis: v });
+    }
+    if (px > cam.x && px < cam.x + W / Z && py > cam.y && py < cam.y + H / Z) sk = Math.max(sk, .42);
   }
-  /* لاشهٔ مرحلهٔ اول (بوستر جداشده) که به عقب پرتاب می‌شود */
-  for (let i = 0; i < 8; i++) {
-    const s = 55 + Math.random() * 110;
-    FX.push({ x: px, y: py, vx: bx * s + (Math.random() - .5) * 45, vy: by * s + (Math.random() - .5) * 45, l: 1.1 + Math.random() * .4, m: 1.5, r: 2.5 + Math.random() * 2.4, c: i < 2 ? '#1a1e22' : '#586068', deb: 1, s: Math.random() * 2 - 1 });
-  }
-  if (px > cam.x && px < cam.x + W / Z && py > cam.y && py < cam.y + H / Z) sk = Math.max(sk, .42);
-  if (window.pushEV) window.pushEV(['hs', Math.round(px * 10) / 10, Math.round(py * 10) / 10, Math.round(a0 * 100) / 100]);
+  if (window.pushEV) window.pushEV(['hs', Math.round(px * 10) / 10, Math.round(py * 10) / 10, Math.round(a0 * 100) / 100, tm]);
 }
 
 function hypSplit(m) {
   if (!m) return;
   const q = mpos(m), gx = q[2], gy = q[3], h0 = Math.max(50, gy - q[1]);
   const ang = Math.atan2(m.y1 - gy, m.x1 - gx);
-  hypSepFx(q[0], q[1], ang);
+  hypSepFx(q[0], q[1], ang, m.team);
   const rem = H2(m.x1 - gx, m.y1 - gy);
   /* شتاب‌گیری ناگهانی مرحلهٔ دوم با سرعت هایپرسونیک به سمت هدف */
   M.push({ team: m.team, x0: gx, y0: gy, x1: m.x1, y1: m.y1, h0, t: 0, T: Math.max(.22, rem / 2200), hp: 90, mh: 90, hy: 2, src: m.src });
@@ -5561,8 +5614,8 @@ function flakLaunch(e, tg, f) {
   const ang = Math.atan2(ty - sy, tx - sx) + (R() - .5) * .065;
   const dist = H2(tx - sx, ty - sy), life = Math.min(.72, dist / FL_SP + .08);
   FLAK.push({ team: e.team, x: sx, y: sy, a: ang, tg, d: f.dmg * (1 + (e.vt || 0) * .15), sp: FL_SP, life, src: e });
-  FX.push({ x: sx, y: sy, vx: c * 35, vy: s * 35, l: .12, m: .12, r: 4.5, c: '#ffba70' });
-  if (window.SFX) SFX.flak(sx, sy);
+  FX.push({ x: sx, y: sy, vx: c * 35, vy: s * 35, l: .12, m: .12, r: 4.5, c: '#ffba70', vis: e.team === 0 ? 1 : 0 });
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, sx, sy))) SFX.flak(sx, sy);
   if (window.pushEV) window.pushEV(['fl', e.team, Math.round(sx * 10) / 10, Math.round(sy * 10) / 10, Math.round(ang * 100) / 100, Math.round(life * 100) / 100]);
 }
 
@@ -5570,25 +5623,28 @@ function tickFlak(dt, vis) {
   for (let i = FLAK.length; i--;) {
     const f = FLAK[i], st = f.sp * dt;
     f.x += Math.cos(f.a) * st; f.y += Math.sin(f.a) * st; f.life -= dt;
-    if (!vis && f.tg && !f.tg.dead && f.tg.hp > 0) {
+    if (f.tg && !f.tg.dead && f.tg.hp > 0) {
       const P = tp(f.tg), rad = isMis(f.tg) ? 20 : (f.tg.r || 16) + 12;
       if (H2(P[0] - f.x, P[1] - f.y) <= rad + st * .55) {
-        if (isMis(f.tg)) {
-          f.tg.hp -= f.d;
-          if (f.tg.hp <= 0 && !f.tg.dead) { f.tg.dead = 1; bfx(P[0], P[1], f.tg.sub ? 18 : f.tg.cl ? 48 : 34); }
-        } else {
-          lastKiller = f.src && !f.src.dead && !df(f.tg).kam ? f.src : null;
-          hit(f.tg, f.d, f.team);
-          lastKiller = null;
+        if (!vis) {
+          if (isMis(f.tg)) {
+            f.tg.hp -= f.d;
+            if (f.tg.hp <= 0 && !f.tg.dead) { f.tg.dead = 1; bfx(P[0], P[1], f.tg.sub ? 18 : f.tg.cl ? 48 : 34, 0, f.tg.team); }
+          } else {
+            lastKiller = f.src && !f.src.dead && !df(f.tg).kam ? f.src : null;
+            hit(f.tg, f.d, f.team);
+            lastKiller = null;
+          }
         }
-        FX.push({ x: f.x, y: f.y, vx: 0, vy: 0, l: .22, m: .22, r: 7, c: '#ff7048' });
-        FX.push({ x: f.x, y: f.y, vx: 0, vy: 0, l: .4, m: .4, r: 6.5, c: 'rgba(55,50,48,.55)', sm: 1 });
+        const _fv = f.team === 0 ? 1 : 0;
+        FX.push({ x: f.x, y: f.y, vx: 0, vy: 0, l: .22, m: .22, r: 7, c: '#ff7048', vis: _fv });
+        FX.push({ x: f.x, y: f.y, vx: 0, vy: 0, l: .4, m: .4, r: 6.5, c: 'rgba(55,50,48,.55)', sm: 1, vis: _fv });
         FLAK.splice(i, 1);
         continue;
       }
     }
     if (f.life <= 0) {
-      if (QL.sm && Math.random() < .35) FX.push({ x: f.x, y: f.y, vx: 0, vy: 0, l: .32, m: .32, r: 5.5, c: 'rgba(52,48,46,.45)', sm: 1 });
+      if (QL.sm && Math.random() < .35) FX.push({ x: f.x, y: f.y, vx: 0, vy: 0, l: .32, m: .32, r: 5.5, c: 'rgba(52,48,46,.45)', sm: 1, vis: f.team === 0 ? 1 : 0 });
       FLAK.splice(i, 1);
     }
   }
@@ -5601,33 +5657,37 @@ window.spawnFlakGuest = (team, px, py, ang, life) => {
 };
 
 /* افکت انفجار هوایی و جداسازی کلاهک موشک سنگین خوشه‌ای (بدون حفرهٔ زمینی) */
-function airburstFx(px, py) {
+function airburstFx(px, py, team) {
   if (!Number.isFinite(px) || !Number.isFinite(py)) return;
-  if (window.SFX) SFX.exp(px, py, 72, 1);
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .36, m: .36, r: 62, c: '#fff4d2' });
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .6, m: .6, r: 85, c: 'rgba(235,145,52,.55)' });
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: .75, m: .75, r: 64, c: 'rgba(255,222,165,.9)', ring: 1 });
-  FX.push({ x: px, y: py, vx: 0, vy: 0, l: 1.15, m: 1.15, r: 98, c: 'rgba(205,200,192,.65)', ring: 1 });
-  for (let i = 0; i < 24; i++) {
-    const a = Math.random() * PI * 2, s = 30 + Math.random() * 140, q = i % 5, L = q >= 3 ? 1.7 + Math.random() * .6 : .85 + Math.random() * .4;
-    FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: L, m: L, r: q >= 3 ? 18 + Math.random() * 16 : 12 + Math.random() * 14, c: ['#ffeba8', '#e89c3a', '#c95424', '#46433e', '#76736d'][q], sm: q >= 3 ? 1 : 0 });
+  const tm = (team === 0 || team === 1) ? team : -1;
+  const own = tm === 0, vis0 = !started || own || ptVis(0, px, py), v = own ? 1 : 0;
+  if (vis0) {
+    if (window.SFX) SFX.exp(px, py, 72, 1);
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .36, m: .36, r: 62, c: '#fff4d2', vis: v });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .6, m: .6, r: 85, c: 'rgba(235,145,52,.55)', vis: v });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: .75, m: .75, r: 64, c: 'rgba(255,222,165,.9)', ring: 1, vis: v });
+    FX.push({ x: px, y: py, vx: 0, vy: 0, l: 1.15, m: 1.15, r: 98, c: 'rgba(205,200,192,.65)', ring: 1, vis: v });
+    for (let i = 0; i < 24; i++) {
+      const a = Math.random() * PI * 2, s = 30 + Math.random() * 140, q = i % 5, L = q >= 3 ? 1.7 + Math.random() * .6 : .85 + Math.random() * .4;
+      FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: L, m: L, r: q >= 3 ? 18 + Math.random() * 16 : 12 + Math.random() * 14, c: ['#ffeba8', '#e89c3a', '#c95424', '#46433e', '#76736d'][q], sm: q >= 3 ? 1 : 0, vis: v });
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * PI * 2, s = 90 + Math.random() * 180;
+      FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .9 + Math.random() * .5, m: 1.4, r: 2 + Math.random() * 2.2, c: ['#2c3035', '#52585e', '#868d94'][i % 3], deb: 1, s: Math.random() * 2 - 1, vis: v });
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * PI * 2, s = 110 + Math.random() * 160;
+      FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .3, m: .8, r: 2, c: '#ffd27a', spk: 1, vis: v });
+    }
+    if (px > cam.x && px < cam.x + W / Z && py > cam.y && py < cam.y + H / Z) sk = Math.max(sk, .55);
   }
-  for (let i = 0; i < 12; i++) {
-    const a = Math.random() * PI * 2, s = 90 + Math.random() * 180;
-    FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .9 + Math.random() * .5, m: 1.4, r: 2 + Math.random() * 2.2, c: ['#2c3035', '#52585e', '#868d94'][i % 3], deb: 1, s: Math.random() * 2 - 1 });
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = Math.random() * PI * 2, s = 110 + Math.random() * 160;
-    FX.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .3, m: .8, r: 2, c: '#ffd27a', spk: 1 });
-  }
-  if (px > cam.x && px < cam.x + W / Z && py > cam.y && py < cam.y + H / Z) sk = Math.max(sk, .55);
-  if (window.pushEV) window.pushEV(['ab', Math.round(px * 10) / 10, Math.round(py * 10) / 10]);
+  if (window.pushEV) window.pushEV(['ab', Math.round(px * 10) / 10, Math.round(py * 10) / 10, tm]);
 }
 
 function split(m) {
   if (!m) return;
   const q = mpos(m), gx = q[2], gy = q[3], h0 = Math.max(80, gy - q[1]);
-  airburstFx(q[0], q[1]);
+  airburstFx(q[0], q[1], m.team);
   const COUNT = 20, SPREAD = 330, GA = 2.39996323;
   const a0 = Math.atan2(m.y1 - m.y0, m.x1 - m.x0) + R() * .6;
   for (let i = 0; i < COUNT; i++) {
@@ -5654,8 +5714,8 @@ function aaLaunch(e, tg, f) {
   const ta = e.tur != null ? e.tur : e.a, c = Math.cos(ta), s = Math.sin(ta), mz = 9;
   const sx = e.x + c * mz - s * oy, sy = e.y + s * mz + c * oy, P = tp(tg);
   AMS.push({ team: e.team, x: sx, y: sy, a: ta, tg, lx: P[0], ly: P[1], d: f.dmg * (1 + (e.vt || 0) * .15), sp: AM_SP, life: 2, src: e });
-  if (window.SFX) SFX.aa(sx, sy);
-  for (let k = 0; k < 3; k++) FX.push({ x: sx, y: sy, vx: c * (25 + Math.random() * 30) + (Math.random() - .5) * 20, vy: s * (25 + Math.random() * 30) + (Math.random() - .5) * 20, l: .4, m: .4, r: 3 + Math.random() * 2.5, c: k ? 'rgba(235,238,240,.6)' : 'rgba(255,215,140,.9)' });
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, sx, sy))) SFX.aa(sx, sy);
+  for (let k = 0; k < 3; k++) FX.push({ x: sx, y: sy, vx: c * (25 + Math.random() * 30) + (Math.random() - .5) * 20, vy: s * (25 + Math.random() * 30) + (Math.random() - .5) * 20, l: .4, m: .4, r: 3 + Math.random() * 2.5, c: k ? 'rgba(235,238,240,.6)' : 'rgba(255,215,140,.9)', vis: e.team === 0 ? 1 : 0 });
   if (window.pushEV) window.pushEV(['am', e.team, Math.round(sx * 10) / 10, Math.round(sy * 10) / 10, Math.round(ta * 100) / 100, isMis(tg) ? -(window.mpMslId ? window.mpMslId(tg) : 0) : (tg.id || 0), Math.round(P[0]), Math.round(P[1])]);
 }
 
@@ -5665,22 +5725,22 @@ function amHit(m, g) {
       const q = mpos(g);
       if (H2(q[0] - m.x, q[1] - m.y) < 52) {
         g.hp -= m.d;
-        bfx(q[0] + Math.random() * 8 - 4, q[1] + Math.random() * 8 - 4, 8);
-        if (g.hp <= 0 && !g.dead) { g.dead = 1; bfx(q[0], q[1], g.sub ? 18 : g.cl ? 48 : 34, g.cl ? 1 : 0); if (m.src && !g.sub) promote(m.src); } /* رهگیری موشک ستاره دارد */
+        bfx(q[0] + Math.random() * 8 - 4, q[1] + Math.random() * 8 - 4, 8, 0, m.team);
+        if (g.hp <= 0 && !g.dead) { g.dead = 1; bfx(q[0], q[1], g.sub ? 18 : g.cl ? 48 : 34, g.cl ? 1 : 0, g.team); if (m.src && !g.sub) promote(m.src); } /* رهگیری موشک ستاره دارد */
         return;
       }
-      bfx(m.x, m.y, 8);
+      bfx(m.x, m.y, 8, 0, m.team);
       return;
     }
     if (H2(g.x - m.x, g.y - m.y) < g.r + 44) {
       lastKiller = m.src && !m.src.dead && !df(g).kam ? m.src : null; /* پهپاد شاهد برای ضدهوایی ستاره ندارد */
       hit(g, m.d, m.team);
       lastKiller = null;
-      bfx(g.x + Math.random() * 10 - 5, g.y + Math.random() * 10 - 5, 9);
+      bfx(g.x + Math.random() * 10 - 5, g.y + Math.random() * 10 - 5, 9, 0, m.team);
       return;
     }
   }
-  bfx(m.x, m.y, 8);
+  bfx(m.x, m.y, 8, 0, m.team);
 }
 
 /* شبیه‌سازی پرتابه‌های ماشین ضدهوایی */
@@ -5697,7 +5757,7 @@ function tickAM(dt, vis) {
       continue;
     }
     m.x += Math.cos(m.a) * st; m.y += Math.sin(m.a) * st;
-    if (QL.sm && Math.random() < dt * 16) FX.push({ x: m.x - Math.cos(m.a) * 7, y: m.y - Math.sin(m.a) * 7, vx: 0, vy: 0, l: .38, m: .38, r: 2.4 + Math.random() * 1.6, c: 'rgba(235,238,240,.55)' });
+    if (QL.sm && Math.random() < dt * 16) FX.push({ x: m.x - Math.cos(m.a) * 7, y: m.y - Math.sin(m.a) * 7, vx: 0, vy: 0, l: .38, m: .38, r: 2.4 + Math.random() * 1.6, c: 'rgba(235,238,240,.55)', vis: m.team === 0 ? 1 : 0 });
   }
 }
 
@@ -5713,8 +5773,9 @@ window.spawnAMGuest = (team, ct, px, py, a, tg, tx, ty) => {
  * ============================================================================ */
 const JMS = [], JM_SP = 450, JM_TURN = 5.6, JM_LIFE = 3.4;
 
-function jmFlash(px, py, c, s) {
-  for (let k = 0; k < 4; k++) FX.push({ x: px, y: py, vx: -c * (20 + Math.random() * 30) + (Math.random() - .5) * 26, vy: -s * (20 + Math.random() * 30) + (Math.random() - .5) * 26, l: .45, m: .45, r: 3 + Math.random() * 2.5, c: k ? 'rgba(235,238,240,.6)' : 'rgba(255,215,140,.95)' });
+function jmFlash(px, py, c, s, team) {
+  const _jv = team === 0 ? 1 : 0;
+  for (let k = 0; k < 4; k++) FX.push({ x: px, y: py, vx: -c * (20 + Math.random() * 30) + (Math.random() - .5) * 26, vy: -s * (20 + Math.random() * 30) + (Math.random() - .5) * 26, l: .45, m: .45, r: 3 + Math.random() * 2.5, c: k ? 'rgba(235,238,240,.6)' : 'rgba(255,215,140,.95)', vis: _jv });
 }
 
 function jmInb(e, o) {
@@ -5766,8 +5827,8 @@ function jetMissile(e, tg, f, second) {
   const side = e.jsd = -(e.jsd || 1), c = Math.cos(e.a), s = Math.sin(e.a);
   const sx = e.x + c * 5 - s * side * 9, sy = e.y + s * 5 + c * side * 9, a0 = e.a + side * .32, kd = e.k == 'f22' ? 1 : 0;
   JMS.push({ team: e.team, x: sx, y: sy, a: a0, tg, lx: tg.x, ly: tg.y, d: f.aamD * (1 + (e.vt || 0) * .15), sp: Math.max(170, (f.sp || 230) * .8), life: JM_LIFE, t: 0, src: e, tr: [], k: kd, ph: Math.random() * 6.28 });
-  jmFlash(sx, sy, c, s);
-  if (window.SFX) SFX.aa(sx, sy);
+  jmFlash(sx, sy, c, s, e.team);
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, sx, sy))) SFX.aa(sx, sy);
   if (window.pushEV) window.pushEV(['jm', e.team, Math.round(sx * 10) / 10, Math.round(sy * 10) / 10, Math.round(a0 * 100) / 100, tg.id || 0, Math.round(tg.x), Math.round(tg.y), kd]);
 }
 
@@ -5776,11 +5837,11 @@ function jmHit(m, g) {
     lastKiller = m.src && !m.src.dead ? m.src : null;
     hit(g, m.d, m.team);
     lastKiller = null;
-    bfx(m.x, m.y, 14);
-    if (g.dead) bfx(g.x, g.y, 36);
+    bfx(m.x, m.y, 14, 0, m.team);
+    if (g.dead) bfx(g.x, g.y, 36, 0, g.team);
     return;
   }
-  bfx(m.x, m.y, 8);
+  bfx(m.x, m.y, 8, 0, m.team);
 }
 
 /* شبیه‌سازی موشک‌های هوا‌به‌هوا */
@@ -5805,13 +5866,13 @@ function tickJM(dt, vis) {
     m.a = angStep(m.a, Math.atan2(dy, dx), rate * dt);
     m.x += Math.cos(m.a) * st; m.y += Math.sin(m.a) * st;
     const tr = m.tr; tr.push(m.x, m.y); if (tr.length > 34) tr.splice(0, 2);
-    if (QL.sm && Math.random() < dt * 14) FX.push({ x: m.x - Math.cos(m.a) * 6, y: m.y - Math.sin(m.a) * 6, vx: 0, vy: 0, l: .5, m: .5, r: 2.2 + Math.random() * 1.8, c: 'rgba(228,231,235,.42)' });
+    if (QL.sm && Math.random() < dt * 14) FX.push({ x: m.x - Math.cos(m.a) * 6, y: m.y - Math.sin(m.a) * 6, vx: 0, vy: 0, l: .5, m: .5, r: 2.2 + Math.random() * 1.8, c: 'rgba(228,231,235,.42)', vis: m.team === 0 ? 1 : 0 });
   }
 }
 
 window.spawnJMGuest = (team, ct, px, py, a, tg, tx, ty, kd) => {
   JMS.push({ team, ct, x: px, y: py, a, tg: tg || null, lx: tx, ly: ty, d: 0, sp: 190, life: JM_LIFE, t: 0, src: null, tr: [], k: kd || 0, ph: Math.random() * 6.28 });
-  jmFlash(px, py, Math.cos(a), Math.sin(a));
+  jmFlash(px, py, Math.cos(a), Math.sin(a), team);
 };
 
 function aaMiss() {
@@ -5840,9 +5901,10 @@ function aaMiss() {
       if (!isP && !isH) { aaLaunch(e, bm, f); continue; }
       bm.hp -= f.dmg * (1 + (e.vt || 0) * .15);
       const tc_ = isH ? '#ffb85c' : (e.team ? '#ffb36b' : '#cfe9ff');
-      TR.push({ x: e.x, y: e.y, X: q[0], Y: q[1], l: .14, c: tc_, w: isH ? 2.2 : 3 });
-      bfx(q[0] + Math.random() * 8 - 4, q[1] + Math.random() * 8 - 4, 8);
-      if (bm.hp <= 0) { bm.dead = 1; if (isH && !bm.sub) promote(e); bfx(q[0], q[1], bm.sub ? 18 : bm.cl ? 48 : 34); }
+      TR.push({ x: e.x, y: e.y, X: q[0], Y: q[1], l: .14, c: tc_, w: isH ? 2.2 : 3, team: e.team });
+      if (window.SFX && (!started || e.team === 0 || ptVis(0, e.x, e.y))) SFX.gun(e.x, e.y, isP);
+      bfx(q[0] + Math.random() * 8 - 4, q[1] + Math.random() * 8 - 4, 8, 0, e.team);
+      if (bm.hp <= 0) { bm.dead = 1; if (isH && !bm.sub) promote(e); bfx(q[0], q[1], bm.sub ? 18 : bm.cl ? 48 : 34, 0, bm.team); }
     }
   }
 }
@@ -5882,20 +5944,20 @@ function fire(e, o) {
   const P = tp(o), a = Math.atan2(P[1] - e.y, P[0] - e.x);
   e.ta = a; e.tl = .8;
   TM.push({ team: e.team, x: e.x, y: e.y, a, tg: o, tx: P[0], ty: P[1], life: 6, sp: TD.spd, src: e });
-  if (window.SFX) SFX.msl(e.x, e.y, 'tad');
+  if (window.SFX && (!started || e.team === 0 || ptVis(0, e.x, e.y))) SFX.msl(e.x, e.y, 'tad');
   if (window.pushEV) window.pushEV(['tm', e.team, Math.round(e.x), Math.round(e.y), Math.round(a * 100) / 100, isMis(o) ? -(window.mpMslId ? window.mpMslId(o) : 0) : (o.id || 0), Math.round(P[0]), Math.round(P[1])]);
   for (let i = 0; i < 16; i++) {
     const b = Math.random() * PI * 2, s = 18 + Math.random() * 55;
-    FX.push({ x: e.x, y: e.y, vx: Math.cos(b) * s, vy: Math.sin(b) * s, l: 1, m: 1, r: 7 + Math.random() * 7, c: i % 3 ? '#e3e6e8' : '#ffd9a0' });
+    FX.push({ x: e.x, y: e.y, vx: Math.cos(b) * s, vy: Math.sin(b) * s, l: 1, m: 1, r: 7 + Math.random() * 7, c: i % 3 ? '#e3e6e8' : '#ffd9a0', vis: e.team === 0 ? 1 : 0 });
   }
-  TR.push({ x: e.x, y: e.y, X: e.x + Math.cos(a) * 46, Y: e.y + Math.sin(a) * 46, l: .5, c: '#fff3c8', w: 6 });
+  TR.push({ x: e.x, y: e.y, X: e.x + Math.cos(a) * 46, Y: e.y + Math.sin(a) * 46, l: .5, c: '#fff3c8', w: 6, team: e.team, noSfx: 1 });
 }
 
 window.spawnTMGuest = (team, px, py, a, tg, tx, ty) => {
   TM.push({ team, x: px, y: py, a, tg: tg || null, tx: tx || px, ty: ty || py, life: 6, sp: TD.spd, g: 1 });
   for (let i = 0; i < 12; i++) {
     const b = Math.random() * PI * 2, s = 18 + Math.random() * 55;
-    FX.push({ x: px, y: py, vx: Math.cos(b) * s, vy: Math.sin(b) * s, l: 1, m: 1, r: 7 + Math.random() * 7, c: i % 3 ? '#e3e6e8' : '#ffd9a0' });
+    FX.push({ x: px, y: py, vx: Math.cos(b) * s, vy: Math.sin(b) * s, l: 1, m: 1, r: 7 + Math.random() * 7, c: i % 3 ? '#e3e6e8' : '#ffd9a0', vis: team === 0 ? 1 : 0 });
   }
 };
 
@@ -5906,16 +5968,16 @@ window.tickTMGuest = dt => {
     const dx = m.tx - m.x, dy = m.ty - m.y, d = H2(dx, dy), st = m.sp * dt;
     if (!Number.isFinite(d) || d <= st + 16 || (m.life -= dt) <= 0) { TM.splice(i, 1); continue; }
     const px = m.x, py = m.y; m.a = Math.atan2(dy, dx); m.x += dx / d * st; m.y += dy / d * st;
-    TR.push({ x: px, y: py, X: m.x, Y: m.y, l: .5, c: 'rgba(255,245,215,.9)', w: 4 });
-    if (Math.random() < .8) FX.push({ x: m.x, y: m.y, vx: Math.random() * 10 - 5, vy: Math.random() * 10 - 5, l: .55, m: .55, r: 5 + Math.random() * 3, c: 'rgba(235,238,240,.7)' });
+    TR.push({ x: px, y: py, X: m.x, Y: m.y, l: .5, c: 'rgba(255,245,215,.9)', w: 4, team: m.team });
+    if (Math.random() < .8) FX.push({ x: m.x, y: m.y, vx: Math.random() * 10 - 5, vy: Math.random() * 10 - 5, l: .55, m: .55, r: 5 + Math.random() * 3, c: 'rgba(235,238,240,.7)', vis: m.team === 0 ? 1 : 0 });
   }
 };
 
 function hitTM(m, o) {
-  bfx(m.x, m.y, 26);
+  bfx(m.x, m.y, 26, 0, m.team);
   if (o && isMis(o)) {
     if (!o.dead && o.hp > 0 && !o.nk) {
-      const q = mpos(o); o.hp = 0; o.dead = 1; bfx(q[0], q[1], o.sub ? 24 : o.cl ? 56 : 46, o.sub ? 0 : 1);
+      const q = mpos(o); o.hp = 0; o.dead = 1; bfx(q[0], q[1], o.sub ? 24 : o.cl ? 56 : 46, o.sub ? 0 : 1, o.team);
       if (m.src && !o.sub) promote(m.src); /* رهگیری موشک ستاره دارد */
       if (!o.sub) {
         msgT(m.team, o.cl ? '🛰️ تاد: موشک سنگین خوشه‌ای پیش از جداسازی رهگیری شد!' : '🛰️ تاد: موشک دشمن در آسمان رهگیری و منفجر شد');
@@ -5934,7 +5996,7 @@ function hitTM(m, o) {
     msgT(m.team, '🛰️ تاد: بمب‌افکن دشمن ضربه خورد و در حال سقوط است');
     msgT(o.team, '⚠️ تاد دشمن بمب‌افکنت را زد و در حال سقوط است');
   } else {
-    bfx(o.x, o.y, F.kam ? 30 : 48, 1);
+    bfx(o.x, o.y, F.kam ? 30 : 48, 1, m.team);
     if (m.src && !F.kam) promote(m.src); /* پهپاد شاهد برای تاد ستاره ندارد */
     if (started && window.STATS && STATS.teams[m.team]) STATS.teams[m.team].dmg += Math.max(0, o.hp);
     const prevAt = lastAtkTeam; lastAtkTeam = m.team;
@@ -5960,9 +6022,9 @@ function thaad(dt) {
     if (!Number.isFinite(d)) { TM.splice(i, 1); continue; }
     if (d <= st + 16) { m.x = m.tx; m.y = m.ty; hitTM(m, o); TM.splice(i, 1); continue; }
     const px = m.x, py = m.y; m.a = Math.atan2(dy, dx); m.x += dx / d * st; m.y += dy / d * st; m.life -= dt;
-    TR.push({ x: px, y: py, X: m.x, Y: m.y, l: .5, c: 'rgba(255,245,215,.9)', w: 4 });
-    if (Math.random() < .8) FX.push({ x: m.x, y: m.y, vx: Math.random() * 10 - 5, vy: Math.random() * 10 - 5, l: .55, m: .55, r: 5 + Math.random() * 3, c: 'rgba(235,238,240,.7)' });
-    if (m.life <= 0) { bfx(m.x, m.y, 16); TM.splice(i, 1); }
+    TR.push({ x: px, y: py, X: m.x, Y: m.y, l: .5, c: 'rgba(255,245,215,.9)', w: 4, team: m.team, _mp: 1 });
+    if (Math.random() < .8) FX.push({ x: m.x, y: m.y, vx: Math.random() * 10 - 5, vy: Math.random() * 10 - 5, l: .55, m: .55, r: 5 + Math.random() * 3, c: 'rgba(235,238,240,.7)', vis: m.team === 0 ? 1 : 0 });
+    if (m.life <= 0) { bfx(m.x, m.y, 16, 0, m.team); TM.splice(i, 1); }
   }
 }
 
@@ -5991,7 +6053,7 @@ window.doDisrupt = (t, e) => {
   e.hk = Math.max(e.hk || 0, 15); e.dis = 1;
   if (window.isDef && window.isDef(e)) e.empT = Math.max(e.empT || 0, 15);
   if (!e.b) { e.rbeam = 0; e.sV = 0; }
-  for (let i = 0; i < 2; i++) FX.push({ x: e.x, y: e.y, vx: 0, vy: 0, l: .8 + i * .3, m: .8 + i * .3, r: 40 + i * 30, c: '#c58bff', ring: 1 });
+  for (let i = 0; i < 2; i++) addRing(e.x, e.y, 40 + i * 30, '#c58bff', .8 + i * .3, i === 0 ? t : e.team, i === 0 ? 'emp' : 0);
   const dn = (BT[e.k] || UT[e.k] || {}).n || '';
   msgT(t, '🌀 ' + dn + ' دشمن ۱۵ ثانیه مختل شد');
   if (e.team !== t) msgT(e.team, '⚠️ ' + (e.b ? 'ساختمان ' : 'نیروی ') + dn + ' تو ۱۵ ثانیه مختل شد؛ تا پایان اختلال غیرقابل استفاده است');
@@ -6001,6 +6063,8 @@ window.doImmune = t => {
   if (t !== 0 && t !== 1) return;
   IMMU[t] = performance.now() + 5000;
   for (const e of E) if (!e.dead && e.b && e.team === t) e.imm = 5;
+  const _ihq = E.find(o => !o.dead && o.team === t && o.k === 'hq') || E.find(o => !o.dead && o.team === t && o.b);
+  if (_ihq) addRing(_ihq.x, _ihq.y, 58, '#8be9ff', .85, t, 'scan');
   msgT(t, '🛡️ ضد ضربه فعال شد؛ ۵ ثانیه همهٔ ساختمان‌هایت آسیب‌ناپذیرند (نیروها شامل نمی‌شوند)');
 };
 
@@ -6019,7 +6083,7 @@ window.hideT = (t, rvs, src) => {
     }
     if (t === 0 && window.pushEV) window.pushEV(['hd', (rvs[1] || []).map(r => [Math.round(r.x), Math.round(r.y), Math.round(r.r), Math.round((r.t || 0) * 10) / 10])]);
   }
-  if (src) for (let i = 0; i < 3; i++) FX.push({ x: src.x, y: src.y, vx: 0, vy: 0, l: .9 + i * .25, m: .9 + i * .25, r: 50 + i * 36, c: '#9fd2ff', ring: 1 });
+  if (src) for (let i = 0; i < 3; i++) addRing(src.x, src.y, 50 + i * 36, '#9fd2ff', .9 + i * .25, t, i === 0 ? 'scan' : 0);
 };
 
 /* بررسی دید مستقیم یک نقطهٔ نقشه برای تیم t (برای پنهان‌سازی موشک‌ها، گلوله‌ها و رد تیر در مه جنگ) */
@@ -6118,7 +6182,7 @@ function vision() {
     const st = stl(e), fl = !e.b && df(e).fl, hid_ = !!(e.cn || e.ej) && !(e.rvT > GT);
     let d = false;
     for (const r of RV) if (H2(r.x - e.x, r.y - e.y) < r.r) { d = true; if (e.k == 'sub') e.srT = Math.max(e.srT || 0, now + 1200); break; }
-    if (!d) for (const z of RND) if (z.team === 0 && H2(z.x - e.x, z.y - e.y) < 200) { d = true; break; }
+    if (!d && !(st && e.k == 'sub')) for (const z of RND) if (z.team === 0 && H2(z.x - e.x, z.y - e.y) < 200) { d = true; break; }
     if (!d || (st && e.k == 'sub')) {
       const hid = hid_, rad = st ? 110 : hid ? 120 : 300, big = !st && !hid;
       for (const s of S) {
@@ -6318,7 +6382,7 @@ function upd(dt) {
       if (u) {
         money[u.team] += 800;
         for (const o of E) if (!o.dead && o.team === u.team && (o.k == 'mis' || o.k == 'hyp' || o.k == 'tad' || LK(o.k)) && o.mcd > 0) o.mcd = Math.max(0, o.mcd - 20);
-        bfx(s.x, s.y, 28); SUP.splice(i, 1);
+        bfx(s.x, s.y, 28, 0, u.team); SUP.splice(i, 1);
         msgT(u.team, '🎁 جعبهٔ تدارکات دریافت شد! (+۸۰۰ 💰 و شارژ سریع موشک‌ها)');
       }
     }
@@ -6328,8 +6392,7 @@ function upd(dt) {
       const sw = E.find(e => !e.dead && e.k === 'rec' && !e.sk && !(e.hk > 0) && e.team !== m.team && H2(e.x - m.x, e.y - m.y) < 95);
       if (sw) {
         m.dead = 1; MIN.splice(i, 1);
-        FX.push({ x: m.x, y: m.y, vx: 0, vy: 0, l: .55, m: .55, r: 22, c: '#d9c27a', ring: 1 });
-        if (sw.team === 0 && window.SFX) SFX.ui(1);
+        addRing(m.x, m.y, 22, '#d9c27a', .55, sw.team, 'ui');
         msgT(sw.team, '📡 خودروی شناسایی مین دشمن را خنثی کرد!');
         continue;
       }
@@ -6437,23 +6500,24 @@ function upd(dt) {
     m.t += dt;
     const p = m.t / (m.T || 1), qm = mpos(m);
     const mVis0 = !m.team || ptVis(0, qm[2], qm[3]) || ptVis(0, qm[0], qm[1]);
+    const mv_ = !m.team ? 1 : 0;
     if (!mVis0) { /* موشک دشمن در مه جنگ دود و رد بجا نمی‌گذارد */ }
     else if (m.cl) {
-      if (QL.sm && Math.random() < .88) FX.push({ x: qm[0], y: qm[1], vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, l: .95, m: .95, r: 6.5 + Math.random() * 2.5, c: Math.random() < .4 ? 'rgba(214,210,202,.72)' : 'rgba(170,168,162,.58)', sm: 1 });
+      if (QL.sm && Math.random() < .88) FX.push({ x: qm[0], y: qm[1], vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, l: .95, m: .95, r: 6.5 + Math.random() * 2.5, c: Math.random() < .4 ? 'rgba(214,210,202,.72)' : 'rgba(170,168,162,.58)', sm: 1, vis: mv_ });
     } else if (m.hy === 1) {
-      if (QL.sm && Math.random() < .72) FX.push({ x: qm[0], y: qm[1], vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, l: .7, m: .7, r: 3.2 + Math.random() * 1.5, c: Math.random() < .5 ? 'rgba(205,205,200,.62)' : 'rgba(155,155,152,.48)', sm: 1 });
+      if (QL.sm && Math.random() < .72) FX.push({ x: qm[0], y: qm[1], vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, l: .7, m: .7, r: 3.2 + Math.random() * 1.5, c: Math.random() < .5 ? 'rgba(205,205,200,.62)' : 'rgba(155,155,152,.48)', sm: 1, vis: mv_ });
     } else if (m.hy === 2) {
-      if (QL.sm || Math.random() < .45) FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .36, m: .36, r: 3.4 + Math.random() * 1.6, c: Math.random() < .55 ? '#ffdf9a' : 'rgba(225,220,210,.68)' });
+      if (QL.sm || Math.random() < .45) FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .36, m: .36, r: 3.4 + Math.random() * 1.6, c: Math.random() < .55 ? '#ffdf9a' : 'rgba(225,220,210,.68)', vis: mv_ });
     } else if (m.sub) {
-      if (QL.sm && Math.random() < .18) FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .52, m: .52, r: 2.4 + Math.random() * 1.3, c: 'rgba(222,225,228,.48)', sm: 1 });
+      if (QL.sm && Math.random() < .18) FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .52, m: .52, r: 2.4 + Math.random() * 1.3, c: 'rgba(222,225,228,.48)', sm: 1, vis: mv_ });
     } else if (QL.sm && Math.random() < .7) {
-      FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: m.cr ? .5 : .6, m: m.cr ? .5 : .6, r: m.cr ? 3.6 : 5, c: m.cr ? '#f4f4f4' : '#e9e9e9' });
+      FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: m.cr ? .5 : .6, m: m.cr ? .5 : .6, r: m.cr ? 3.6 : 5, c: m.cr ? '#f4f4f4' : '#e9e9e9', vis: mv_ });
     }
     if (p >= 1) {
       if (m.nk) nukeBoom(m);
       else if (m.cr) { const md_ = window.DOC && window.DOC[m.team] === 'missile' ? 1.15 : 1; lastKiller = m.src || null; boom(m.x1, m.y1, 54, 125 * vtm(m.src) * md_, m.team); lastKiller = null; }
       else if (m.hy === 2) { const md_ = window.DOC && window.DOC[m.team] === 'missile' ? 1.15 : 1; lastKiller = m.src || null; boom(m.x1, m.y1, 135, 340 * vtm(m.src) * md_, m.team, 1); lastKiller = null; }
-      else if (m.sub) { const md_ = window.DOC && window.DOC[m.team] === 'missile' ? 1.15 : 1; lastKiller = m.src || null; boom(m.x1, m.y1, 52, 42 * vtm(m.src) * md_, m.team, 0); lastKiller = null; if (!wat(m.x1, m.y1)) crater(m.x1, m.y1, 16); }
+      else if (m.sub) { const md_ = window.DOC && window.DOC[m.team] === 'missile' ? 1.15 : 1; lastKiller = m.src || null; boom(m.x1, m.y1, 52, 42 * vtm(m.src) * md_, m.team, 0); lastKiller = null; }
       else { const md_ = window.DOC && window.DOC[m.team] === 'missile' ? 1.15 : 1; lastKiller = m.src || null; boom(m.x1, m.y1, 105, 150 * vtm(m.src) * md_, m.team); lastKiller = null; }
       m.dead = 1;
     }
@@ -6471,7 +6535,7 @@ function upd(dt) {
   }
   for (const s of SMK) {
     s.t -= dt;
-    if (QL.sm && Math.random() < dt * 7) FX.push({ x: s.x + Math.random() * 20 - 10, y: s.y - 4, vx: 8, vy: -26, l: 1.8, m: 1.8, r: 6 + Math.random() * 4, c: 'rgba(55,55,55,.6)' });
+    if (QL.sm && Math.random() < dt * 7) FX.push({ x: s.x + Math.random() * 20 - 10, y: s.y - 4, vx: 8, vy: -26, l: 1.8, m: 1.8, r: 6 + Math.random() * 4, c: 'rgba(55,55,55,.6)', vis: s.team === 0 ? 1 : 0 });
   }
   for (let i = SMK.length; i--;) if (SMK[i].t <= 0) SMK.splice(i, 1);
 
@@ -6945,7 +7009,7 @@ function air(e) {
   if (e.sk && !e.b && df(e).fl) {
     const p = Math.min(1, e.sk / CR_T), s = 1 - .42 * p;
     x.save(); x.fillStyle = 'rgba(255,120,30,' + (.35 + .2 * Math.sin(e.sk * 18)) + ')'; x.beginPath(); x.arc(e.x, e.y, e.r * (1.15 + .25 * p), 0, PI * 2); x.fill(); x.restore();
-    if (Math.random() < .6) FX.push({ x: e.x + Math.random() * 14 - 7, y: e.y + Math.random() * 14 - 7, vx: Math.random() * 18 - 9, vy: Math.random() * 18 - 9, l: .9, m: .9, r: 7 + Math.random() * 6, c: Math.random() < .35 ? '#ff9a3d' : '#3a3533' });
+    if (Math.random() < .6) FX.push({ x: e.x + Math.random() * 14 - 7, y: e.y + Math.random() * 14 - 7, vx: Math.random() * 18 - 9, vy: Math.random() * 18 - 9, l: .9, m: .9, r: 7 + Math.random() * 6, c: Math.random() < .35 ? '#ff9a3d' : '#3a3533', vis: e.team === 0 ? 1 : 0 });
     x.save(); x.translate(e.x, e.y); x.scale(s, s); x.translate(-e.x, -e.y); airBaseDraw(e); x.restore();
     return;
   }
@@ -7310,7 +7374,7 @@ function jmd(m) {
   if (m.x < cam.x - 60 || m.x > cam.x + W / Z + 60 || m.y < cam.y - 60 || m.y > cam.y + H / Z + 60) return;
   const c = Math.cos(m.a), s = Math.sin(m.a), tr = m.tr, n = tr.length >> 1, col = C[m.ct != null ? m.ct : m.team] || '#d8483b', g = m.tg, now = performance.now();
   x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
-  if (g && !g.dead && g.hp > 0 && !g.sk) {
+  if (g && !g.dead && g.hp > 0 && !g.sk && (g.v || !g.team || ptVis(0, g.x, g.y))) {
     const d = H2(g.x - m.x, g.y - m.y);
     if (d < 360) {
       const p = .5 + .5 * Math.sin(now / 65 + m.ph);
@@ -7419,7 +7483,7 @@ function fxSp(c) {
 function fxd(f) {
   const rr = f.r * 3 + 20;
   if (f.x + rr < cam.x || f.x - rr > cam.x + W / Z || f.y + rr < cam.y || f.y - rr > cam.y + H / Z) return;
-  if (started && !f.ring && !ptVis(0, f.x, f.y)) return;
+  if (started && !f.ring && !f.vis && !ptVis(0, f.x, f.y)) return;
   const a = f.l / (f.m || 1), al = Math.max(0, a);
   if (f.ring) {
     const rad = f.r * (2 - a);
@@ -7702,7 +7766,7 @@ window.drawWorldExtras = function () {
     x.strokeStyle = col; x.globalAlpha = .55 + .3 * p; x.lineWidth = 3; x.setLineDash([12, 8]); x.lineDashOffset = -n * 22;
     x.beginPath(); x.arc(r.x, r.y, 115, 0, PI * 2); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
     oilDraw(r, col, n);
-    if (r.cap > 0 && r.cap < .99) {
+    if (r.cap > 0 && r.cap < .99 && (r.team === 0 || ptVis(0, r.x, r.y))) {
       x.fillStyle = '#10201a'; x.fillRect(r.x - 34, r.y + 66, 68, 7);
       x.fillStyle = col; x.fillRect(r.x - 33, r.y + 67, 66 * Math.max(0, Math.min(1, r.cap)), 5);
     }
@@ -7715,7 +7779,7 @@ window.drawWorldExtras = function () {
   }
   for (const m of MIN) {
     if (m.dead || m.x < vx0 || m.x > vx1 || m.y < vy0 || m.y > vy1) continue;
-    if (m.team !== 0 && !RV.some(r => H2(r.x - m.x, r.y - m.y) < r.r) && !E.some(e => !e.team && !e.dead && e.k === 'rec' && H2(e.x - m.x, e.y - m.y) < 220)) continue;
+    if (m.team !== 0 && !RV.some(r => H2(r.x - m.x, r.y - m.y) < r.r) && !E.some(e => !e.team && !e.dead && e.k === 'rec' && !(e.hk > 0) && H2(e.x - m.x, e.y - m.y) < 220)) continue;
     x.fillStyle = '#232825'; x.strokeStyle = m.team ? '#ff5a4a' : '#6dff9c'; x.lineWidth = 1.8;
     x.beginPath(); x.arc(m.x, m.y, 7.5, 0, PI * 2); x.fill(); x.stroke();
     x.fillStyle = (n * 3 | 0) % 2 ? '#ff3b2f' : '#7a1c14'; x.beginPath(); x.arc(m.x, m.y, 2.6, 0, PI * 2); x.fill();
@@ -7956,7 +8020,7 @@ function mush(n, t) {
 
 function nkDraw() {
   const now = performance.now();
-  if (M.some(m => m.nk) && now - nkWarnT > 4500) { nkWarnT = now; flash('☢️ هشدار! موشک اتمی در راه است'); }
+  if ((M.some(m => m.nk && m.team === 1) || window._gEnemyNuke) && now - nkWarnT > 4500) { nkWarnT = now; flash('☢️ هشدار! موشک اتمی در راه است'); }
   if (!NF.length) return;
   x.save();
   for (let i = NF.length; i--;) {
@@ -8092,7 +8156,7 @@ function drawFog() {
   };
   for (let i = 0, n = E.length; i < n; i++) {
     const e = E[i]; if (e.team || e.dead || e.sk || (!e.b && df(e).fl && e.st === 'idle')) continue;
-    const r_ = e.b ? 250 : (e.k === 'awx' && e.st !== 'idle' && !(e.hk > 0)) ? UT.awx.vr : (e.k === 'rec' && !(e.hk > 0)) ? UT.rec.vr : ((e.k === 'tad' || e.k === 'zw') && !(e.empT > 0) && !(e.hk > 0) ? (e.k === 'zw' ? UT.zw.vr : UT.tad.vr) : 310);
+    const r_ = e.b ? ((e.k === 'pd' || e.k === 'aa2') && !(e.empT > 0) && !(e.hk > 0) ? Math.max(250, BT[e.k].rng) : 250) : (e.k === 'awx' && e.st !== 'idle' && !(e.hk > 0)) ? UT.awx.vr : (e.k === 'rec' && !(e.hk > 0)) ? UT.rec.vr : (e.k === 'aeg' && !(e.empT > 0) && !(e.hk > 0)) ? Math.max(310, UT.aeg.rng) : ((e.k === 'tad' || e.k === 'zw') && !(e.empT > 0) && !(e.hk > 0) ? (e.k === 'zw' ? UT.zw.vr : UT.tad.vr) : 310);
     punch(e.x, e.y, r_);
   }
   for (const r of RV) punch(r.x, r.y, r.r);
@@ -8153,7 +8217,7 @@ function draw() {
   drawFog();
 
   for (const t of TR) {
-    if (!ptVis(0, t.x, t.y) && !ptVis(0, t.X, t.Y)) continue;
+    if (t.team !== 0 && !ptVis(0, t.x, t.y) && !ptVis(0, t.X, t.Y)) continue;
     x.globalAlpha = Math.min(1, t.l / .1);
     x.strokeStyle = t.c; x.lineWidth = t.w || 3;
     x.beginPath(); x.moveTo(t.x, t.y); x.lineTo(t.X, t.Y); x.stroke();
@@ -9654,12 +9718,12 @@ requestAnimationFrame(loop);
   window.mpMslId = m => { if (!m) return 0; if (!m._id) m._id = _mpMid++; return m._id; };
   const _hLastSig = new Map(), _hVisSet = new Set();
   const _gEntMap = new Map(), _gMslMap = new Map(), _gBbMap = new Map(), _gSeen = new Set();
-  let _hFrame = 0, _hHadSup = false, _gLastSnapMs = 0, _gSnapInt = 0.034, _gMoneyLockT = 0, _gBcLockT = 0, _gTechLockT = 0, _gScanSfxT = 0;
+  let _hFrame = 0, _hHadSup = false, _gLastSnapMs = 0, _gSnapInt = 0.034, _gMoneyLockT = 0, _gBcLockT = 0, _gTechLockT = 0, _gScanSfxT = 0, _gUpSfxT = 0;
 
   function resetSyncCaches() {
     _hLastSig.clear(); _hVisSet.clear();
     _gEntMap.clear(); _gMslMap.clear(); _gBbMap.clear(); _gSeen.clear();
-    _hFrame = 0; _hHadSup = false; _gLastSnapMs = 0; _gSnapInt = 0.034; _gMoneyLockT = 0; _gBcLockT = 0; _gTechLockT = 0; _gScanSfxT = 0;
+    _hFrame = 0; _hHadSup = false; _gLastSnapMs = 0; _gSnapInt = 0.034; _gMoneyLockT = 0; _gBcLockT = 0; _gTechLockT = 0; _gScanSfxT = 0; _gUpSfxT = 0;
   }
 
   function packEnt(e, now) {
@@ -9690,7 +9754,7 @@ requestAnimationFrame(loop);
       lt === 0 && e.ty != null ? Math.round(e.ty) : null,
       lt === 0 && e.rx != null ? Math.round(e.rx) : null,
       lt === 0 && e.ry != null ? Math.round(e.ry) : null,
-      e.sl | 0, e.home ? e.home.id : 0, e.jm == null ? -1 : (e.jm | 0), e.paid | 0
+      e.sl | 0, e.home ? e.home.id : 0, e.jm == null ? -1 : (e.jm | 0), e.paid | 0, e.zi | 0
     ];
   }
 
@@ -9773,20 +9837,22 @@ requestAnimationFrame(loop);
       tc: [window.TECH[1] || 1, window.TECH[0] || 1],
       bc: Math.max(0, Math.round((BC[1] || 0) - now)),
       tm: [TMR.act ? 1 : 0, TMR.ot ? 1 : 0, rn(TMR.left || 0), TMR.lost[1] | 0, TMR.lost[0] | 0],
+      nk: M.some(m => !m.dead && m.nk && m.team === 0) ? 1 : 0,
       e: ents, ms, bb: bbs
     };
     if (rm.length) pkt.rm = rm;
     if (kf || SUP.length || _hHadSup) { pkt.sp = SUP.map(s => [Math.round(s.x), Math.round(s.y), Math.round(s.z || 0)]); _hHadSup = SUP.length > 0; }
-    if (kf) {
-      pkt.rn = RND.map(r => [r.team < 0 ? -1 : (r.team === 1 ? 0 : 1), r.team, Math.round((r.cap || 0) * 100)]);
-      const mns = [];
-      for (const m of MIN) {
-        if (m.dead) continue;
-        if (m.team === 1 || window.RV1.some(r => H2(r.x - m.x, r.y - m.y) < r.r) || E.some(e => e.team === 1 && !e.dead && e.k === 'rec' && !(e.hk > 0) && H2(e.x - m.x, e.y - m.y) < 220)) {
-          mns.push([m.id, m.team === 1 ? 0 : 1, Math.round(m.x), Math.round(m.y)]);
-        }
+    const mns = [];
+    for (const m of MIN) {
+      if (m.dead) continue;
+      if (m.team === 1 || window.RV1.some(r => H2(r.x - m.x, r.y - m.y) < r.r) || E.some(e => e.team === 1 && !e.dead && e.k === 'rec' && !(e.hk > 0) && H2(e.x - m.x, e.y - m.y) < 220)) {
+        mns.push([m.id, m.team === 1 ? 0 : 1, Math.round(m.x), Math.round(m.y)]);
       }
-      pkt.mn = mns;
+    }
+    const _minSig = mns.map(a => a[0]).join(',');
+    if (kf || _minSig !== S._lastMinSig) { pkt.mn = mns; S._lastMinSig = _minSig; }
+    if (kf) {
+      pkt.rn = RND.map(r => [r.team < 0 ? -1 : (r.team === 1 ? 0 : 1), r.team, (r.team === 1 || ptVis(1, r.x, r.y)) ? Math.round((r.cap || 0) * 100) : 0]);
       if (window.packStatsMP) pkt.st = window.packStatsMP();
     }
     return pkt;
@@ -9845,14 +9911,29 @@ requestAnimationFrame(loop);
       }
     }
 
+    window._gEnemyNuke = !!d.nk;
     // به‌روزرسانی Zero-GC موجودیت‌ها با تخمین سرعت برای حرکت ۶۰ فریم بدون تیک
     const isKf = !!d.kf;
     const zSafe = Z > 0 ? Z : 1;
+    const _gPushAtkAlert = (px, py) => {
+      if (px < cam.x || px > cam.x + W / zSafe || py < cam.y || py > cam.y + H / zSafe) {
+        const nearA = ATK_A.find(al => H2(al.x - px, al.y - py) < 80);
+        if (nearA) nearA.t = 3;
+        else {
+          if (ATK_A.length >= 12) ATK_A.shift();
+          ATK_A.push({ x: px, y: py, t: 3 });
+          if (window.SFX) SFX.alert();
+        }
+      }
+    };
     if (isKf) _gSeen.clear();
     if (d.rm) {
       for (let i = 0; i < d.rm.length; i++) {
         const old = _gEntMap.get(d.rm[i]);
-        if (old) { old.dead = 1; _gEntMap.delete(d.rm[i]); }
+        if (old) {
+          if (old.team === 0 && old.b) _gPushAtkAlert(old.x, old.y);
+          old.dead = 1; _gEntMap.delete(d.rm[i]);
+        }
       }
     }
     const earr = d.e || [];
@@ -9867,16 +9948,7 @@ requestAnimationFrame(loop);
         e = { id: id0, team: lt, ct, k, x: nx, y: ny, nx, ny, vx: 0, vy: 0, _st: now, a: na, na, tur: ntur, ntur, r: f.r, b: !!(fl & 1), dead: 0 };
         _gEntMap.set(id0, e);
       } else {
-        if (lt === 0 && e.b && hp < e.hp && (e.x < cam.x || e.x > cam.x + W / zSafe || e.y < cam.y || e.y > cam.y + H / zSafe)) {
-          const nearA = ATK_A.find(al => H2(al.x - e.x, al.y - e.y) < 80);
-          if (nearA) {
-            nearA.t = 3;
-          } else {
-            if (ATK_A.length >= 12) ATK_A.shift();
-            ATK_A.push({ x: e.x, y: e.y, t: 3 });
-            if (window.SFX) SFX.alert();
-          }
-        }
+        if (lt === 0 && e.b && hp < e.hp) _gPushAtkAlert(e.x, e.y);
         const dtE = e._st ? Math.max(0.016, Math.min(0.25, (now - e._st) / 1000)) : dtSnap;
         const dx = nx - e.nx, dy = ny - e.ny, dist = H2(dx, dy);
         if (dist > 190 || e.b) {
@@ -9906,7 +9978,15 @@ requestAnimationFrame(loop);
       if (!(e._imT > now && a[17] <= 0)) e.imm = a[17];
       e.vt = a[18];
       e.b = !!(fl & 1); e.lv = !!(fl & 2); e.v = true;
+      const _wasSk = !!e.sk;
       e.sk = (fl & 4) ? (e.sk || .1) : 0;
+      if (!_wasSk && e.sk && !e.b && !df(e).fl && !df(e).ship) {
+        const _sv = e.team === 0 ? 1 : 0;
+        for (let si = 0; si < 10; si++) {
+          const sa = Math.random() * PI * 2, ss = 30 + Math.random() * 60;
+          FX.push({ x: e.x, y: e.y, vx: Math.cos(sa) * ss, vy: Math.sin(sa) * ss, l: .7, m: .7, r: 3 + Math.random() * 4, c: '#e8f8ff', vis: _sv });
+        }
+      }
       e.dis = (fl & 8) ? 1 : 0;
       e.cn = (fl & 16) ? 1 : 0;
       e.ej = (fl & 32) ? 1 : 0;
@@ -9940,11 +10020,15 @@ requestAnimationFrame(loop);
       if (!(e._optRT > now)) { e.rx = a[31]; e.ry = a[32]; }
       e.sl = a[33] || 0; e._hid = a[34] || 0;
       if (a[35] != null && a[35] >= 0) e.jm = a[35];
+      if (a[37] != null) e.zi = a[37];
       if (a[36] > 0) e.paid = a[36];
     }
     if (isKf) {
       for (const [id0, e] of _gEntMap) {
-        if (!_gSeen.has(id0)) { e.dead = 1; _gEntMap.delete(id0); }
+        if (!_gSeen.has(id0)) {
+          if (e.team === 0 && e.b) _gPushAtkAlert(e.x, e.y);
+          e.dead = 1; _gEntMap.delete(id0);
+        }
       }
     }
     E.length = 0;
@@ -10013,9 +10097,13 @@ requestAnimationFrame(loop);
   function applyGuestEvent(ev) {
     if (!Array.isArray(ev) || !ev.length) return;
     const k = ev[0];
-    if (k === 'b') bfx(ev[1], ev[2], ev[3], ev[4]);
-    else if (k === 'hs') hypSepFx(ev[1], ev[2], ev[3]);
-    else if (k === 'ab') airburstFx(ev[1], ev[2]);
+    const _gt = v => (v === 0 || v === 1) ? 1 - v : -1;
+    if (k === 'b') bfx(ev[1], ev[2], ev[3], ev[4], _gt(ev[5]));
+    else if (k === 'hs') hypSepFx(ev[1], ev[2], ev[3], _gt(ev[4]));
+    else if (k === 'ab') airburstFx(ev[1], ev[2], _gt(ev[3]));
+    else if (k === 'lf') launchFx(ev[1], ev[2], ev[3], _gt(ev[4]), (ev[5] || 0) / 100);
+    else if (k === 'smk') SMK.push({ x: ev[1], y: ev[2], t: ev[3] || 8, team: _gt(ev[4]) });
+    else if (k === 'rg') { const _rSfx = (ev[7] === 'build' && performance.now() - _gUpSfxT < 1200) ? 0 : ev[7]; addRing(ev[1], ev[2], ev[3], ev[4], (ev[5] || 60) / 100, _gt(ev[6]), _rSfx); }
     else if (k === 'fl') { if (window.spawnFlakGuest) window.spawnFlakGuest(1 - ev[1], ev[2], ev[3], ev[4], ev[5]); if (window.SFX) SFX.flak(ev[2], ev[3]); }
     else if (k === 'am') {
       const tg = ev[5] < 0 ? (_gMslMap.get(-ev[5]) || null) : ev[5] ? (_gEntMap.get(ev[5]) || null) : null;
@@ -10033,16 +10121,24 @@ requestAnimationFrame(loop);
       EMPF.push({ x: ev[1], y: ev[2], r: ev[3], t0: performance.now() });
       if (window.SFX) SFX.intel('emp');
     } else if (k === 'tr') {
-      TR.push({ x: ev[1], y: ev[2], X: ev[3], Y: ev[4], l: (ev[5] || 15) / 100, c: ev[6], w: ev[7] || 3 });
-      if (window.SFX) SFX.gun(ev[1], ev[2], (ev[7] || 3) >= 3);
+      TR.push({ x: ev[1], y: ev[2], X: ev[3], Y: ev[4], l: (ev[5] || 15) / 100, c: ev[6], w: ev[7] || 3, team: _gt(ev[9]) });
+      if (window.SFX) {
+        if (ev[8] === 2) SFX.aa(ev[1], ev[2]);
+        else if (!ev[8]) SFX.gun(ev[1], ev[2], (ev[7] || 3) >= 3);
+      }
     } else if (k === 'hk') {
       hackFx({ x: ev[1], y: ev[2] }, { x: ev[3], y: ev[4] }, ev[5], ev[6]);
     } else if (k === 'rv') {
       RV.push({ x: ev[1], y: ev[2], r: ev[3] || 340, t: SCAN_T });
       if (window.SFX && performance.now() - _gScanSfxT > 1200) SFX.intel('scan');
     } else if (k === 'hd') {
+      const _prevRv = RV.slice();
       RV.length = 0;
-      if (Array.isArray(ev[1])) for (const r of ev[1]) RV.push({ x: r[0], y: r[1], r: r[2] || 340, t: r[3] || 1 });
+      if (Array.isArray(ev[1])) for (const r of ev[1]) {
+        const rr = r[2] || 340, rt = r[3] || 1;
+        const old_ = _prevRv.find(p => Math.abs(p.x - r[0]) < 3 && Math.abs(p.y - r[1]) < 3 && Math.abs(p.r - rr) < 3);
+        RV.push(old_ ? Object.assign(old_, { t: rt }) : { x: r[0], y: r[1], r: rr, t: rt });
+      }
     } else if (k === 'nk') {
       NU.push({ x: ev[1], y: ev[2], t: 0, team: 1 - ev[3] });
     }
@@ -10054,27 +10150,27 @@ requestAnimationFrame(loop);
     const now = performance.now(), lk = now + 650;
     const findInt = (id_, fld) => {
       let b = id_ ? _gEntMap.get(id_) : null;
-      if (!b || b.team || b.k !== 'int' || b.hk > 0 || b[fld] > 0) {
-        b = E.find(o => !o.dead && !o.team && o.k === 'int' && !(o.hk > 0) && !(o[fld] > 0));
+      if (!b || b.team || b.k !== 'int' || window.isLocked(b) || b[fld] > 0) {
+        b = E.find(o => !o.dead && !o.team && o.k === 'int' && !window.isLocked(o) && !(o[fld] > 0));
       }
       return b;
     };
     if (c.c === 'O' && c.ids) {
       for (let i = 0; i < c.ids.length; i++) {
         const e = _gEntMap.get(c.ids[i]);
-        if (e && !e.b && !e.team) { e.tx = c.x; e.ty = c.y; e._optT = now + 220; }
+        if (e && !e.b && !e.team && !window.isLocked(e)) { e.tx = c.x; e.ty = c.y; e._optT = now + 220; }
       }
     } else if (c.c === 'ST' && c.ids) {
       for (let i = 0; i < c.ids.length; i++) {
         const e = _gEntMap.get(c.ids[i]);
-        if (e && !e.b && !e.team) { e.tx = null; e.ty = null; e.vx = 0; e.vy = 0; e._optT = now + 220; }
+        if (e && !e.b && !e.team && !window.isLocked(e)) { e.tx = null; e.ty = null; e.vx = 0; e.vy = 0; e._optT = now + 220; }
       }
     } else if (c.c === 'RP' && c.id) {
       const b = _gEntMap.get(c.id);
-      if (b && !b.team && !(b.hk > 0)) { b.rx = c.x; b.ry = c.y; b._optRT = now + 220; }
+      if (b && !b.team && !window.isLocked(b)) { b.rx = c.x; b.ry = c.y; b._optRT = now + 220; }
     } else if (c.c === 'B') {
       const cs = BT[c.k] && window.bCost ? window.bCost(0, c.k) : 0;
-      if (cs && now >= (BC[0] || 0) && money[0] >= cs && okp(0, c.k, c.x, c.y, 1)) {
+      if (cs && !(window.techNeed && window.techNeed(0, c.k, 0)) && now >= (BC[0] || 0) && money[0] >= cs && okp(0, c.k, c.x, c.y, 1)) {
         money[0] -= cs; _gMoneyLockT = lk;
         BC[0] = now + 5000; _gBcLockT = lk;
         if (window.SFX) SFX.build();
@@ -10082,25 +10178,25 @@ requestAnimationFrame(loop);
     } else if (c.c === 'U') {
       const b = c.id ? _gEntMap.get(c.id) : null;
       const uc = c.k && UT[c.k] && window.uCost ? window.uCost(0, c.k) : 0;
-      if (b && !b.team && !(b.hk > 0) && uc && money[0] >= uc) { money[0] -= uc; _gMoneyLockT = lk; }
+      if (b && !b.team && !window.isLocked(b) && !(window.techNeed && window.techNeed(0, c.k, 1)) && uc && money[0] >= uc) { money[0] -= uc; _gMoneyLockT = lk; }
     } else if (c.c === 'UP') {
       const nxt = (window.TECH[0] || 1) + 1, cs = window.TECH_C && window.TECH_C[nxt];
-      if (cs && money[0] >= cs) {
-        money[0] -= cs; window.TECH[0] = nxt; _gMoneyLockT = lk; _gTechLockT = lk;
+      if (cs && window.hasHQ && window.hasHQ(0) && money[0] >= cs) {
+        money[0] -= cs; window.TECH[0] = nxt; _gMoneyLockT = lk; _gTechLockT = lk; _gUpSfxT = now;
         if (window.SFX) SFX.build();
       }
     } else if (c.c === 'R') {
       const b = findInt(c.id, 'mcd');
       if (b && money[0] >= 150) { money[0] -= 150; _gMoneyLockT = lk; b.mcd = window.intCd ? window.intCd(0) : 25; b._cdT = lk; _gScanSfxT = now; if (window.SFX) SFX.intel('scan'); }
     } else if (c.c === 'K') {
-      const b = findInt(c.id, 'rl');
-      if (b) { b.rl = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
+      const b = findInt(c.id, 'rl'), tg = c.tid ? _gEntMap.get(c.tid) : null;
+      if (b && tg && !tg.dead && tg.team === 1 && tg.k === 'eco' && !(tg.imm > 0)) { b.rl = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
     } else if (c.c === 'E') {
-      const b = findInt(c.id, 'ecd');
-      if (b && money[0] >= 1400) { money[0] -= 1400; _gMoneyLockT = lk; b.ecd = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
+      const b = findInt(c.id, 'ecd'), tg = c.tid ? _gEntMap.get(c.tid) : null;
+      if (b && tg && !tg.dead && tg.team === 1 && window.isDef && window.isDef(tg) && !(tg.imm > 0) && money[0] >= 1400) { money[0] -= 1400; _gMoneyLockT = lk; b.ecd = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
     } else if (c.c === 'DS') {
-      const b = findInt(c.id, 'dcd');
-      if (b && money[0] >= 3000) { money[0] -= 3000; _gMoneyLockT = lk; b.dcd = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
+      const b = findInt(c.id, 'dcd'), tg = c.tid ? _gEntMap.get(c.tid) : null;
+      if (b && tg && !tg.dead && tg.team === 1 && window.isDisTarget && window.isDisTarget(tg) && !(tg.imm > 0) && money[0] >= 3000) { money[0] -= 3000; _gMoneyLockT = lk; b.dcd = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
     } else if (c.c === 'IM') {
       const b = findInt(c.id, 'icd');
       if (b && money[0] >= 5000) {
@@ -10111,27 +10207,28 @@ requestAnimationFrame(loop);
       const b = findInt(c.id, 'hcd');
       if (b && money[0] >= 5000) { money[0] -= 5000; _gMoneyLockT = lk; b.hcd = window.intCd ? window.intCd(0) : 25; b._cdT = lk; }
     } else if (c.c === 'M') {
+      const okM = o => o && !o.dead && !o.team && !window.isLocked(o) && !(o.mcd > 0) && (o.k === 'mis' || o.k === 'hyp' || (window.LK && window.LK(o.k)));
       let b = c.id ? _gEntMap.get(c.id) : null;
-      if (!b || b.team || b.hk > 0 || b.mcd > 0) b = E.find(o => !o.dead && !o.team && o.k === (b ? b.k : 'mis') && !(o.hk > 0) && !(o.mcd > 0));
+      if (!okM(b)) b = E.find(o => okM(o) && (!b || o.k === b.k));
       const mc = b && b.k === 'hyp' ? 600 : 300;
       if (b && money[0] >= mc) { const cdM = (window.DOC && window.DOC[0] === 'missile') ? .85 : 1; money[0] -= mc; _gMoneyLockT = lk; b.mcd = Math.round((b.k === 'hyp' ? 45 : b.k === 'clu' ? 65 : 30) * cdM); b._cdT = lk; }
     } else if (c.c === 'N') {
       const b = c.id ? _gEntMap.get(c.id) : null;
-      if (b && !b.team && b.k === 'nuk' && !(b.hk > 0) && b.ammo > 0) { b.ammo--; b._cdT = lk; }
+      if (b && !b.team && b.k === 'nuk' && !window.isLocked(b) && b.ammo > 0) { b.ammo--; b._cdT = lk; }
     } else if (c.c === 'NA') {
       const b = c.id ? _gEntMap.get(c.id) : null;
-      if (b && !b.team && b.k === 'nuk' && !(b.hk > 0) && b.ammo <= 0 && !(b.mcd > 0) && money[0] >= 15000) { money[0] -= 15000; _gMoneyLockT = lk; b.mcd = 90; b._cdT = lk; }
+      if (b && !b.team && b.k === 'nuk' && !window.isLocked(b) && b.ammo <= 0 && !(b.mcd > 0) && money[0] >= 15000) { money[0] -= 15000; _gMoneyLockT = lk; b.mcd = 90; b._cdT = lk; }
     } else if (c.c === 'D') {
-      const s = (c.ids || []).map(i => _gEntMap.get(i)).find(e => e && !e.dead && !e.b && !e.team && !(e.hk > 0) && e.dr > 0);
+      const s = (c.ids || []).map(i => _gEntMap.get(i)).find(e => e && !e.dead && !e.b && !e.team && !window.isLocked(e) && e.dr > 0);
       if (s && money[0] >= 30) { money[0] -= 30; _gMoneyLockT = lk; s.dr--; s._cdT = lk; }
     } else if (c.c === 'AB' && c.ids) {
       for (let i = 0; i < c.ids.length; i++) {
         const e = _gEntMap.get(c.ids[i]);
-        if (e && !e.team && e.k === 'art' && !(e.hk > 0) && e.ammo > 0) { e.bx = 1; e._bxT = now + 450; }
+        if (e && !e.team && e.k === 'art' && !window.isLocked(e) && e.ammo > 0) { e.bx = 1; e._bxT = now + 450; }
       }
     } else if (c.c === 'MN') {
       const u = c.id ? _gEntMap.get(c.id) : null;
-      if (u && !u.team && u.k === 'trc' && !(u.hk > 0) && !(u.mcd > 0) && money[0] >= 120) { money[0] -= 120; _gMoneyLockT = lk; u.mcd = 12; u._cdT = lk; }
+      if (u && !u.team && u.k === 'trc' && !window.isLocked(u) && !(u.mcd > 0) && money[0] >= 120) { money[0] -= 120; _gMoneyLockT = lk; u.mcd = 12; u._cdT = lk; }
     }
   }
 
@@ -10151,12 +10248,29 @@ requestAnimationFrame(loop);
         e.x += (tx_ - e.x) * posK;
         e.y += (ty_ - e.y) * posK;
       }
-      if (e.na != null) e.a = ((e.a + angDiff(e.na, e.a) * angK + PI) % TAU + TAU) % TAU - PI;
+      if (e.na != null) {
+        const _da = angDiff(e.na, e.a);
+        e.a = ((e.a + _da * angK + PI) % TAU + TAU) % TAU - PI;
+        if (!e.b && df(e).fl && e.st !== 'idle') {
+          const _wantB = Math.max(-1, Math.min(1, _da * 2.8));
+          e.bank = (e.bank || 0) + (_wantB - (e.bank || 0)) * Math.min(1, dt * 8);
+        } else if (e.bank) e.bank *= Math.max(0, 1 - dt * 8);
+      }
       if (e.ntur != null) {
         const curT = e.tur == null ? e.a : e.tur;
         e.tur = ((curT + angDiff(e.ntur, curT) * angK + PI) % TAU + TAU) % TAU - PI;
       }
-      if (e.rec > 0) e.rec = Math.max(0, e.rec - dt * 5);
+      if (e.rec > 0) e.rec = Math.max(0, e.rec - dt * (e.k === 'aa2' ? 11 : 5));
+      if (e.b && e.k === 'eco' && QL.sm && e.lv && !(e.hk > 0) && Math.random() < dt * 2) {
+        FX.push({ x: e.x - e.r * .55, y: e.y - e.r - 4, vx: 7, vy: -16, l: 1.5, m: 1.5, r: 5, c: 'rgba(80,80,80,.7)', vis: e.team === 0 ? 1 : 0 });
+      }
+      if (!e.b && e.rbeam > 0 && Math.random() < dt * 9) {
+        const _sa = Math.random() * PI * 2;
+        FX.push({ x: e.x + Math.cos(_sa) * 14, y: e.y + Math.sin(_sa) * 14, vx: Math.cos(_sa) * 28, vy: Math.sin(_sa) * 28, l: .32, m: .32, r: 2, c: '#ffe87c', spk: 1, vis: e.team === 0 ? 1 : 0 });
+      }
+      if (e.sk > 0 && !e.b && !df(e).fl && !df(e).ship && Math.random() < .4) {
+        FX.push({ x: e.x + Math.random() * 24 - 12, y: e.y + Math.random() * 24 - 12, vx: 0, vy: 0, l: .5, m: .5, r: 6, c: '#e8f8ff', vis: e.team === 0 ? 1 : 0 });
+      }
       if (e._cdT > now) {
         if (e.mcd > 0) e.mcd = Math.max(0, e.mcd - dt);
         if (e.rl > 0) e.rl = Math.max(0, e.rl - dt);
@@ -10171,11 +10285,19 @@ requestAnimationFrame(loop);
     for (let i = 0; i < M.length; i++) {
       const m = M[i];
       m.t = Math.min(m.T, m.t + dt);
-      if (QL.sm && Math.random() < .35) {
-        const qm = mpos(m);
-        if (!m.team || ptVis(0, qm[2], qm[3]) || ptVis(0, qm[0], qm[1])) {
-          FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .45, m: .45, r: m.sub ? 2.5 : 4.2, c: 'rgba(222,222,220,.55)', sm: 1 });
-        }
+      const qm = mpos(m), mv_ = !m.team ? 1 : 0;
+      const mVis0 = mv_ || ptVis(0, qm[2], qm[3]) || ptVis(0, qm[0], qm[1]);
+      if (!mVis0) continue;
+      if (m.cl) {
+        if (QL.sm && Math.random() < .88) FX.push({ x: qm[0], y: qm[1], vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, l: .95, m: .95, r: 6.5 + Math.random() * 2.5, c: Math.random() < .4 ? 'rgba(214,210,202,.72)' : 'rgba(170,168,162,.58)', sm: 1, vis: mv_ });
+      } else if (m.hy === 1) {
+        if (QL.sm && Math.random() < .72) FX.push({ x: qm[0], y: qm[1], vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, l: .7, m: .7, r: 3.2 + Math.random() * 1.5, c: Math.random() < .5 ? 'rgba(205,205,200,.62)' : 'rgba(155,155,152,.48)', sm: 1, vis: mv_ });
+      } else if (m.hy === 2) {
+        if (QL.sm || Math.random() < .45) FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .36, m: .36, r: 3.4 + Math.random() * 1.6, c: Math.random() < .55 ? '#ffdf9a' : 'rgba(225,220,210,.68)', vis: mv_ });
+      } else if (m.sub) {
+        if (QL.sm && Math.random() < .18) FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: .52, m: .52, r: 2.4 + Math.random() * 1.3, c: 'rgba(222,225,228,.48)', sm: 1, vis: mv_ });
+      } else if (QL.sm && Math.random() < .7) {
+        FX.push({ x: qm[0], y: qm[1], vx: 0, vy: 0, l: m.cr ? .5 : .6, m: m.cr ? .5 : .6, r: m.cr ? 3.6 : 5, c: m.cr ? '#f4f4f4' : '#e9e9e9', vis: mv_ });
       }
     }
     for (let i = 0; i < BB.length; i++) BB[i].t = Math.max(0, BB[i].t - dt);
@@ -10186,7 +10308,7 @@ requestAnimationFrame(loop);
     for (let i = ATK_A.length; i--;) { ATK_A[i].t -= dt; if (ATK_A[i].t <= 0) ATK_A.splice(i, 1); }
     for (let i = SMK.length; i--;) {
       const s = SMK[i]; s.t -= dt;
-      if (QL.sm && Math.random() < dt * 6) FX.push({ x: s.x + Math.random() * 20 - 10, y: s.y - 4, vx: 8, vy: -26, l: 1.8, m: 1.8, r: 6 + Math.random() * 4, c: 'rgba(55,55,55,.6)' });
+      if (QL.sm && Math.random() < dt * 6) FX.push({ x: s.x + Math.random() * 20 - 10, y: s.y - 4, vx: 8, vy: -26, l: 1.8, m: 1.8, r: 6 + Math.random() * 4, c: 'rgba(55,55,55,.6)', vis: s.team === 0 ? 1 : 0 });
       if (s.t <= 0) SMK.splice(i, 1);
     }
     tickAM(dt, 1);
@@ -10207,16 +10329,22 @@ requestAnimationFrame(loop);
       const t = TR[i];
       if (!t._mp) {
         t._mp = 1;
-        if (ptVis(1, t.x, t.y) || ptVis(1, t.X, t.Y)) {
+        if (t.team === 1 || ptVis(1, t.x, t.y) || ptVis(1, t.X, t.Y)) {
           const gc = t.c === '#ffb36b' ? '#cfe9ff' : t.c === '#cfe9ff' ? '#ffb36b' : t.c;
-          S.evQ.push(['tr', Math.round(t.x), Math.round(t.y), Math.round(t.X), Math.round(t.Y), Math.round(t.l * 100), gc, t.w || 3]);
+          S.evQ.push(['tr', Math.round(t.x), Math.round(t.y), Math.round(t.X), Math.round(t.Y), Math.round(t.l * 100), gc, t.w || 3, t.noSfx ? 1 : (t.sfx || 0), (t.team === 0 || t.team === 1) ? t.team : -1]);
         }
+      }
+    }
+    if (S.evQ.length > 180) {
+      let _drop = S.evQ.length - 180;
+      for (let i = 0; i < S.evQ.length && _drop > 0;) {
+        if (S.evQ[i][0] === 'tr') { S.evQ.splice(i, 1); _drop--; } else i++;
       }
     }
     S.evAcc += dt;
     if (S.evAcc >= .025 && S.evQ.length) {
       S.evAcc = 0;
-      sendCmd({ t: 'EV', q: S.evQ.splice(0, 60) });
+      sendCmd({ t: 'EV', q: S.evQ.splice(0, 90) });
     }
     S.snapAcc += dt;
     if (S.snapAcc >= .033) {
@@ -10227,7 +10355,7 @@ requestAnimationFrame(loop);
 
   /* ===== ۷. شروع هم‌زمان بازی دونفره با نقشهٔ کاملاً یکسان ===== */
   function launchMatch(seed, cfg) {
-    S.inGame = false; S.loadingMatch = true; S.earlySnaps = []; S.forceKf = false; S.seqOut = 0; S.seqIn = 0; S.evQ.length = 0; S.snapAcc = 0; S.evAcc = 0; resetSyncCaches();
+    S.inGame = false; S.loadingMatch = true; S.earlySnaps = []; S.forceKf = false; S.seqOut = 0; S.seqIn = 0; S._lastMinSig = ''; window._gEnemyNuke = 0; S.evQ.length = 0; S.snapAcc = 0; S.evAcc = 0; resetSyncCaches();
     window.RV1.length = 0;
     window.SOLO = 0;
     window.MP_ON = 1;
@@ -10283,8 +10411,12 @@ requestAnimationFrame(loop);
           const k = ev[0];
           if (k === 'fl' && ev[1] !== 1 && !ptVis(1, ev[2], ev[3]) && !ptVis(1, ev[2] + Math.cos(ev[4]) * FL_SP * ev[5], ev[3] + Math.sin(ev[4]) * FL_SP * ev[5])) return;
           if ((k === 'am' || k === 'jm' || k === 'tm') && ev[1] !== 1 && !ptVis(1, ev[2], ev[3]) && !(ev[6] != null && ptVis(1, ev[6], ev[7]))) return;
-          if ((k === 'hs' || k === 'ab') && !ptVis(1, ev[1], ev[2])) return;
-          if (k === 'b' && !(ev[3] >= 900) && !ptVis(1, ev[1], ev[2])) return;
+          if (k === 'hs' && ev[4] !== 1 && !ptVis(1, ev[1], ev[2])) return;
+          if (k === 'ab' && ev[3] !== 1 && !ptVis(1, ev[1], ev[2])) return;
+          if (k === 'b' && !(ev[3] >= 900) && ev[5] !== 1 && !ptVis(1, ev[1], ev[2])) return;
+          if (k === 'lf' && ev[4] !== 1 && !ptVis(1, ev[1], ev[2])) return;
+          if (k === 'smk' && ev[4] !== 1 && !ptVis(1, ev[1], ev[2])) return;
+          if (k === 'rg' && ev[6] !== 1 && !ptVis(1, ev[1], ev[2])) return;
           S.evQ.push(ev);
         };
         window.bcMsg = (t, m) => { if (S.inGame && (t === 1 || t == null)) sendCmd({ t: 'MSG', m }); };
@@ -10967,9 +11099,9 @@ requestAnimationFrame(loop);
         const hpAdd = nxt === 2 ? 300 : 500;
         hq.mh += hpAdd; hq.hp = Math.min(hq.mh, hq.hp + hpAdd);
         addSpent(t, cs);
-        for (let i = 0; i < 2; i++) FX.push({ x: hq.x, y: hq.y, vx: 0, vy: 0, l: .85 + i * .25, m: 1.1, r: 58 + i * 28, c: '#e2c268', ring: 1 });
+        for (let i = 0; i < 2; i++) addRing(hq.x, hq.y, 58 + i * 28, '#e2c268', .85 + i * .25, t, i === 0 ? 'build' : 0);
         const um = '⭐ مقر فرماندهی به سطح ' + fa(nxt) + ' ارتقا یافت!';
-        if (t == 0) { if (window.SFX) SFX.build(); flash(um); }
+        if (t == 0) flash(um);
         else if (window.bcMsg) window.bcMsg(t, um);
       }
     } else if (c.c == 'R') {
@@ -11041,7 +11173,7 @@ requestAnimationFrame(loop);
         const rHp = b.mh > 0 ? Math.max(.1, Math.min(1, b.hp / b.mh)) : .1;
         let sv = Math.max(25, Math.floor((b.paid || bf.c) * .5 * rHp));
         if (b.k == 'air') for (const o of E) if (!o.dead && o.home === b && o.st == 'idle') { sv += window.unitSV(o); o.dead = 1; o.hp = 0; }
-        money[t] += sv; b.dead = 1; b.hp = 0; bfx(b.x, b.y, 28);
+        money[t] += sv; b.dead = 1; b.hp = 0; bfx(b.x, b.y, 28, 0, t);
       }
     } else if (c.c == 'SLU') {
       const sellU = u => {
@@ -11056,7 +11188,7 @@ requestAnimationFrame(loop);
           u.cargo.length = 0;
         }
         u.dead = 1; u.hp = 0;
-        FX.push({ x: u.x, y: u.y, vx: 0, vy: 0, l: .5, m: .5, r: 18, c: '#ffcf4a', ring: 1 });
+        addRing(u.x, u.y, 18, '#ffcf4a', .5, t);
         if (u.k == 'cv') for (const o of E) if (!o.dead && o.home === u && o.st === 'idle') sellU(o);
       };
       for (const i of (c.ids || []).slice(0, 300)) sellU(by(i));
@@ -11128,7 +11260,8 @@ requestAnimationFrame(loop);
               u.dead = 1;
             }
             const lm = '📥 ' + fa(nearU.length) + ' واحد سوار شناور آبی-خاکی شد';
-            if (t == 0) { if (window.SFX) SFX.build(); flash(lm); }
+            addRing(lc.x, lc.y, 26, '#9fe6b4', .55, t, 'build');
+            if (t == 0) flash(lm);
             else if (window.bcMsg) window.bcMsg(t, lm);
           } else {
             const lm0 = 'نیروی زمینی در کنار ساحل نزدیک شناور نیست (فاصله کمتر از ۲۸۰)';
@@ -11166,9 +11299,9 @@ requestAnimationFrame(loop);
             const px = okOff ? lp[0] + ox : lp[0], py = okOff ? lp[1] + oy : lp[1];
             mk(t, u.k, px, py, { hp: u.hp, mh: u.mh, vt: u.vt, kl: u.kl, dr: u.dr, ammo: u.ammo, mcd: u.mcd || 0, rl: u.rl || 0, empT: u.empT || 0, src: u.src, a: inA });
           });
-          FX.push({ x: lp[0], y: lp[1], vx: 0, vy: 0, l: .6, m: .6, r: 42, c: '#e2c268', ring: 1 });
+          addRing(lp[0], lp[1], 42, '#e2c268', .6, t, 'build');
           const um = '📤 ' + fa(arr.length) + ' واحد با ایمنی در خشکی پیاده شدند!';
-          if (t == 0) { if (window.SFX) SFX.build(); flash(um); }
+          if (t == 0) flash(um);
           else if (window.bcMsg) window.bcMsg(t, um);
         } else {
           const um0 = '⛴️ شناور را به ساحل نزدیک کن تا نیروها پیاده شوند';
@@ -11219,7 +11352,7 @@ requestAnimationFrame(loop);
       let l = e.team == t;
       if (!l) {
         const ex = e.x, ey = e.y, n = S.length;
-        if (st) { l = sc(ex, ey); if (l && e.k == 'sub') e.srT = Math.max(e.srT || 0, performance.now() + 1200); if (!l || e.k == 'sub') for (let i = 0; i < n; i++) { const s = S[i]; if (e.k == 'sub' && s.b) continue; const dx = s.x - ex, dy = s.y - ey, sr_ = s.b ? BLD_R : (e.k == 'sub' && s.k == 'asw' && !(s.hk > 0)) ? 380 : (s.k == 'awx' && s.st !== 'idle' && !(s.hk > 0)) ? 340 : (e.k == 'sub' && (s.k == 'zw' || s.k == 'sub') && !(s.hk > 0)) ? 240 : (s.k == 'rec' && !(s.hk > 0)) ? 220 : 110; if (dx * dx + dy * dy < sr_ * sr_) { l = true; if (e.k == 'sub') e.srT = Math.max(e.srT || 0, performance.now() + 1200); break; } } }
+        if (st) { const _inRv = !!(rva && rva.some(r => H2(r.x - ex, r.y - ey) < r.r)); l = e.k == 'sub' ? _inRv : sc(ex, ey); if (_inRv && e.k == 'sub') e.srT = Math.max(e.srT || 0, performance.now() + 1200); if (!l || e.k == 'sub') for (let i = 0; i < n; i++) { const s = S[i]; if (e.k == 'sub' && s.b) continue; const dx = s.x - ex, dy = s.y - ey, sr_ = s.b ? BLD_R : (e.k == 'sub' && s.k == 'asw' && !(s.hk > 0)) ? 380 : (s.k == 'awx' && s.st !== 'idle' && !(s.hk > 0)) ? 340 : (e.k == 'sub' && (s.k == 'zw' || s.k == 'sub') && !(s.hk > 0)) ? 240 : (s.k == 'rec' && !(s.hk > 0)) ? 220 : 110; if (dx * dx + dy * dy < sr_ * sr_) { l = true; if (e.k == 'sub') e.srT = Math.max(e.srT || 0, performance.now() + 1200); break; } } }
         else {
           l = sc(ex, ey);
           const cn = !!(e.cn || e.ej) && !(e.rvT > GT), rb = cn ? 120 : 240, rm = cn ? 120 : 300;
@@ -11265,8 +11398,8 @@ requestAnimationFrame(loop);
     const durStr = fa(mm) + ':' + (ss < 10 ? '۰' : '') + fa(ss);
     const meI = window.mpMeIdx ? window.mpMeIdx() : 0;
     const cols = window.MP_ON ? [
-      { i: meI, lbl: 'شما', col: C[meI] },
-      { i: 1 - meI, lbl: 'حریف', col: C[1 - meI] }
+      { i: meI, lbl: 'شما', col: C[0] },
+      { i: 1 - meI, lbl: 'حریف', col: C[1] }
     ] : [
       { i: 0, lbl: 'شما', col: C[0] },
       { i: 1, lbl: 'هوش مصنوعی', col: C[1] }
@@ -11749,7 +11882,7 @@ requestAnimationFrame(loop);
   function aiBuy(my, hq, foe) {
     const L = LV[A.lv], c = k => my.filter(e => e.k == k).length, t = A.el * L.ts;
     const nav = isNavMap(), des = isDesMap(), tech = window.TECH[1] || 1;
-    const bases = my.filter(e => e.k == 'gnd'), airs = my.filter(e => e.k == 'air');
+    const bases = my.filter(e => e.k == 'gnd' && !window.isLocked(e)), airs = my.filter(e => e.k == 'air' && !window.isLocked(e));
     const gPop = popUsed(1, 0), sPop = popUsed(1, 1);
     const room = k => gPop < POP.gnd && bases.some(b => cntU(b, k) < CAPU);
     const airFit = k => {
@@ -11771,7 +11904,7 @@ requestAnimationFrame(loop);
     const fSub = foeVis.filter(e => e.k == 'sub').length;
     const fDef = foeVis.filter(e => window.isDef(e)).length;
     const underAtk = foeVis.some(e => !e.b && H2(e.x - hq.x, e.y - hq.y) < 640);
-    const yard = my.find(e => e.k == 'yard' && !e.sk), yardN = my.filter(e => e.k == 'yard').length;
+    const yard = my.find(e => e.k == 'yard' && !e.sk && !window.isLocked(e)), yardN = my.filter(e => e.k == 'yard').length;
     const otN = c('ot'), sbN = c('sb'), cvN = c('cv'), rbN = c('rb'), zwN = c('zw'), subN = c('sub'), aswN = c('asw'), aegN = c('aeg'), lctN = c('lct');
     const seaOn = L.sea || nav, nvOK = seaOn && yard;
     const ecoMax = L.eco + (t > 140 ? 1 : 0) + (t > 300 ? 1 : 0);
@@ -11940,7 +12073,7 @@ requestAnimationFrame(loop);
       const tx_ = wat(sx_, sy_) ? anchor.x : sx_, ty_ = wat(sx_, sy_) ? anchor.y : sy_;
       for (const s of sups) if (H2(s.x - anchor.x, s.y - anchor.y) > 150 && s.tx == null) aiOrder([s], tx_, ty_, 0, 0);
     }
-    const awxs = my.filter(e => e.k == 'awx' && e.st == 'idle' && e.tx == null);
+    const awxs = my.filter(e => e.k == 'awx' && e.st == 'idle' && e.tx == null && !window.isLocked(e));
     if (awxs.length) {
       const px = (hq.x + WW / 2) * .5, py = (hq.y + WH / 2) * .5;
       aiOrder(awxs, px, py, 0, 0);
@@ -11956,7 +12089,7 @@ requestAnimationFrame(loop);
         if (H2(tr.x - rally[0], tr.y - rally[1]) > 140 && (tr.tx == null || H2(tr.tx - rally[0], tr.ty - rally[1]) > 120)) aiOrder([tr], rally[0], rally[1], 0, 0);
       }
       if (L.lv === 2 && !(tr.mcd > 0) && money[1] >= 400 && H2(tr.x - hq.x, tr.y - hq.y) > 220) {
-        if (!MIN.some(m => !m.dead && H2(m.x - tr.x, m.y - tr.y) < 70)) XC(1, { c: 'MN', id: tr.id });
+        if (!MIN.some(m => !m.dead && m.team === 1 && H2(m.x - tr.x, m.y - tr.y) < 70)) XC(1, { c: 'MN', id: tr.id });
       }
     }
     for (const l of my.filter(e => (LK(e.k) || e.k == 'art' || e.k == 'sup') && !e.sk)) {
@@ -12111,7 +12244,7 @@ requestAnimationFrame(loop);
     }
     aiOrder(grp.filter(e => idle(e) && !inWave(e) && !intr.length && (!isNavMap() || !COMP || COMP[cof(e.x, e.y)] === hqComp) && H2(e.x - rally[0], e.y - rally[1]) > 140 && !RND.some(z => H2(e.x - z.x, e.y - z.y) < 120)), rally[0], rally[1], 0, 0);
 
-    const airs = my.filter(e => (e.k == 'f35' || e.k == 'f22' || e.k == 'hel' || e.k == 'sead' || e.k == 'b2' || e.k == 'b52' || e.k == 'aln') && e.ammo > 0 && ((e.st == 'idle' && e.tx == null) || (e.k == 'hel' && e.st == 'go' && !e.tgt && e.tx != null && H2(e.tx - e.x, e.ty - e.y) <= 50)));
+    const airs = my.filter(e => !window.isLocked(e) && (e.k == 'f35' || e.k == 'f22' || e.k == 'hel' || e.k == 'sead' || e.k == 'b2' || e.k == 'b52' || e.k == 'aln') && e.ammo > 0 && ((e.st == 'idle' && e.tx == null) || (e.k == 'hel' && e.st == 'go' && !e.tgt && e.tx != null && H2(e.tx - e.x, e.ty - e.y) <= 50)));
     const launchAirStrike = force => {
       if (!L.air || !airs.length) return 0;
       if (!fb.length) {
@@ -12247,7 +12380,7 @@ requestAnimationFrame(loop);
     const fSubs = fSh.filter(o => o.k == 'sub');
     const asws = ships.filter(e => e.k == 'asw');
     if (fSubs.length && asws.length) { const s0 = nearest(fSubs, yard); aiOrder(asws, s0.x, s0.y, s0.id, 1); }
-    const cv = my.find(e => e.k == 'cv' && !e.sk);
+    const cv = my.find(e => e.k == 'cv' && !e.sk && !window.isLocked(e));
     if (cv) {
       const n = my.filter(e => e.home === cv).length;
       if (n < 5 && money[1] >= 1800) XC(1, { c: 'U', id: cv.id, k: n === 0 ? 'sead' : n % 2 ? 'f22' : 'f35' });
@@ -12272,7 +12405,7 @@ requestAnimationFrame(loop);
 
   function aiRebuild(my) {
     const b = my.filter(e => e.b);
-    if (!b.length || money[1] < BT.hq.c) return;
+    if (!b.length || money[1] < window.bCost(1, 'hq')) return;
     for (let i = 0; i < 24; i++) {
       const o = b[Math.random() * b.length | 0], a = Math.random() * PI * 2, d = rnd(110, 260), px = o.x + Math.cos(a) * d, py = o.y + Math.sin(a) * d;
       if (okp(1, 'hq', px, py)) { XC(1, { c: 'B', k: 'hq', x: px, y: py }); return; }
@@ -12486,7 +12619,8 @@ requestAnimationFrame(loop);
   function evalMode() {
     const n = performance.now();
     const play = started && !over && !paused && !document.hidden && (!menuE || menuE.style.display !== 'flex') && (!ovE || ovE.style.display !== 'flex');
-    if (play && (TR.length || M.length || BB.length)) lastC = n;
+    const _hasVisCombat = play && (TR.some(t => t.team === 0 || ptVis(0, t.x, t.y) || ptVis(0, t.X, t.Y)) || M.some(m => !m.dead && (m.team === 0 || (() => { const q = mpos(m); return ptVis(0, q[0], q[1]) || ptVis(0, q[2], q[3]); })())) || BB.some(b => !b.dead && (b.team === 0 || ptVis(0, b.x, b.y))));
+    if (_hasVisCombat) lastC = n;
     setMode(play && n - lastC < 14000 ? 1 : 0);
   }
   setInterval(evalMode, 250);
