@@ -6224,7 +6224,7 @@ const SEPG = new Map(), SEPL = [[], []];
 function sepOK(e, x, y, ship) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   if (x < 8 || y < 8 || x > WW - 8 || y > WH - 8) return false;
-  if (!ship) return true;
+  if (!ship) return !wat(x, y) || wat(e.x, e.y);
   if (!wat(x, y)) return false;
   const nav = e.k === 'cv' ? NV3 : NV1;
   return !nav || !!nav[cof(x, y)] || !nav[cof(e.x, e.y)];
@@ -7922,6 +7922,15 @@ function drawNewFx() {
       x.fillStyle = g; x.beginPath(); x.arc(m.x, m.y, R0, 0, PI * 2); x.fill();
       x.strokeStyle = 'rgba(190,245,255,' + (.9 * fo) + ')'; x.lineWidth = 4 - 2.5 * p; x.beginPath(); x.arc(m.x, m.y, R0, 0, PI * 2); x.stroke();
     }
+  } finally { x.restore(); }
+}
+
+function drawSupFx() {
+  if (!SUP.length) return;
+  const n = performance.now(), vx0 = cam.x - 120, vx1 = cam.x + W / Z + 120, vy0 = cam.y - 120, vy1 = cam.y + H / Z + 120;
+  x.save();
+  try {
+    x.setTransform(Z, 0, 0, Z, -cam.x * Z, -cam.y * Z); x.lineCap = 'round';
     for (const s of SUP) {
       if (s.x < vx0 || s.x > vx1 || s.y < vy0 || s.y > vy1) continue;
       const h = s.z || 0, pulse = .5 + .5 * Math.sin(n / 220);
@@ -8215,6 +8224,7 @@ function draw() {
   vI.forEach(air);
   drawTrees(vG, vB);
   drawFog();
+  if (started) try { drawSupFx(); } catch (_) {}
 
   for (const t of TR) {
     if (t.team !== 0 && !ptVis(0, t.x, t.y) && !ptVis(0, t.X, t.Y)) continue;
@@ -9180,7 +9190,7 @@ function start(d) {
 
   /* پاک‌سازی کامل وضعیت‌های بازی قبلی برای جلوگیری از نشت حافظه و تداخل */
   FM.t = 0; HKF.length = 0; EMPF.length = 0; SUP.length = 0; MIN.length = 0; ATK_A.length = 0;
-  NF.length = 0; NU.length = 0; nkWarnT = 0; GT = 0; FOC.clear(); focT = 0; vt = 0; supT = 75;
+  NF.length = 0; NU.length = 0; nkWarnT = 0; window._gEnemyNuke = 0; GT = 0; FOC.clear(); focT = 0; vt = 0; supT = 75;
   TM.length = 0; AMS.length = 0; JMS.length = 0; FLAK.length = 0; IMMU.fill(0); BC.fill(0);
   for (const k in QLK) delete QLK[k];
   fsT = 0; gf = -240; ga = 0; vx = vy = 0; zT = null; _pClk = 0;
@@ -10601,7 +10611,7 @@ requestAnimationFrame(loop);
       TMR.on = ps.tmrOn; TMR.min = ps.tmrMin;
       if (window.TMRUI) TMRUI.sync();
     }
-    window.MP_ON = 0; window.MP_HOST = 0;
+    window.MP_ON = 0; window.MP_HOST = 0; window._gEnemyNuke = 0;
     window.pushEV = null; window.bcMsg = null; window.tickMPRVs = null;
     window.mpMeIdx = () => 0;
     window.ACT = c => window.XC(0, c);
