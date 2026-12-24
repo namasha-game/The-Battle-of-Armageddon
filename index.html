@@ -4014,14 +4014,23 @@ function clr(a, b) {
   return true;
 }
 
-function plan(e, tx, ty) {
+function plan(e, tx, ty, wGo) {
   if (!e || !Number.isFinite(tx) || !Number.isFinite(ty)) return null;
   tx = Math.max(10, Math.min(WW - 10, tx));
   ty = Math.max(10, Math.min(WH - 10, ty));
   let si = cof(e.x, e.y);
   if (OB[si]) { si = freeNear(si, 0); if (si < 0) return null; }
   const sc = COMP[si], g0 = cof(tx, ty); let gi = g0;
-  if (OB[gi] || (sc && COMP[gi] !== sc)) { gi = freeNear(gi, sc); if (gi < 0) return null; }
+  if (wGo && wat(tx, ty)) {
+    const L = H2(tx - e.x, ty - e.y), st = Math.max(1, Math.ceil(L / G));
+    gi = -1;
+    for (let k = 1; k <= st; k++) {
+      const q = k / st, ci = cof(tx + (e.x - tx) * q, ty + (e.y - ty) * q);
+      if (!OB[ci] && (!sc || COMP[ci] === sc)) { gi = ci; break; }
+    }
+    if (gi < 0) gi = freeNear(g0, sc);
+    if (gi < 0) gi = si;
+  } else if (OB[gi] || (sc && COMP[gi] !== sc)) { gi = freeNear(gi, sc); if (gi < 0) return null; }
   const p = astar(si, gi); if (!p) return null;
   const pts = [[e.x, e.y]];
   for (const i of p) pts.push([(i % NX) * G + G / 2, ((i / NX) | 0) * G + G / 2]);
@@ -4034,6 +4043,7 @@ function plan(e, tx, ty) {
     while (f > c + 1 && !clr(pts[c], pts[f])) f--;
     out.push(pts[f]); c = f;
   }
+  if (wGo && wat(tx, ty)) out.push([tx, ty]);
   return out;
 }
 
@@ -4095,7 +4105,20 @@ function mv(e, tx, ty, dt, sp, tr) {
       e.pt = .05 + Math.random() * .1;
     } else {
       PB--;
-      let p = (H2(tx - e.x, ty - e.y) < 600 && !OB[cof(tx, ty)] && clr([e.x, e.y], [tx, ty])) ? [[tx, ty]] : plan(e, tx, ty);
+      const wGo = !!(e.wGo && !e.tgt && !e.rtg && tx === e.tx && ty === e.ty && wat(tx, ty));
+      let p;
+      if (wGo) {
+        const L0 = H2(tx - e.x, ty - e.y);
+        let hitW = 0;
+        if (OB[cof(e.x, e.y)] && L0 > 1) {
+          for (let d = 10; d <= Math.min(L0, 40); d += 10) {
+            if (wat(e.x + (tx - e.x) * d / L0, e.y + (ty - e.y) * d / L0)) { hitW = 1; break; }
+          }
+        }
+        p = hitW ? [[tx, ty]] : plan(e, tx, ty, 1);
+      } else {
+        p = (H2(tx - e.x, ty - e.y) < 600 && !OB[cof(tx, ty)] && clr([e.x, e.y], [tx, ty])) ? [[tx, ty]] : plan(e, tx, ty);
+      }
       if (!p && OB[cof(e.x, e.y)]) {
         const fi = cof(e.x, e.y), n = freeNear(fi, 0);
         if (n >= 0) { p = [[(n % NX) * G + G / 2, ((n / NX) | 0) * G + G / 2]]; e.esc = 1; }
@@ -4118,12 +4141,12 @@ function mv(e, tx, ty, dt, sp, tr) {
 }
 
 /* ---------- آرایش حرکت گروهی ---------- */
-window.FM2 = (i, n, x, y, f) => {
+window.FM2 = (i, n, x, y, f, wGo) => {
   if (n < 2 || !f || f.fl) return [x, y];
   const c = Math.ceil(Math.sqrt(n)), r = Math.ceil(n / c), sp = f.ship ? Math.max(48, (f.r || 24) * 1.5) : 38;
   const px = Math.max(30, Math.min(WW - 30, x + ((i % c) - (c - 1) / 2) * sp));
   const py = Math.max(30, Math.min(WH - 30, y + (((i / c) | 0) - (r - 1) / 2) * sp));
-  return (f.ship ? !wat(px, py) : wat(px, py)) ? [x, y] : [px, py];
+  return (f.ship ? !wat(px, py) : (wGo ? !wat(px, py) : wat(px, py))) ? [x, y] : [px, py];
 };
 
 /* ---------- توابع مسیریابی، پهلوگیری و ناوبری دریایی ---------- */
@@ -5036,7 +5059,7 @@ function brain(e, dt) {
       e.tgt = e.at = n; e.engT = GT;
       if (!mvO && e.gx == null) { e.gx = e.x; e.gy = e.y; }
     } else if (!mvO && e.gx != null && !e.rt) {
-      if (H2(e.x - e.gx, e.y - e.gy) > 40) { e.tx = e.gx; e.ty = e.gy; e.rt = 1; e.am = 0; e.pw = null; e.pt = 0; }
+      if (H2(e.x - e.gx, e.y - e.gy) > 40) { e.tx = e.gx; e.ty = e.gy; e.wGo = 0; e.rt = 1; e.am = 0; e.pw = null; e.pt = 0; }
       else e.gx = null;
     }
   }
@@ -5068,7 +5091,7 @@ function repTick(e, dt) {
         FX.push({ x: r.x + (Math.random() - .5) * r.r, y: r.y + (Math.random() - .5) * r.r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: .32, m: .32, r: 2.6, c: Math.random() < .5 ? '#6dff9c' : '#ffe98a' });
       }
     }
-  } else if (e.tx != null && mv(e, e.tx, e.ty, dt, f.sp, 4)) e.tx = null;
+  } else if (e.tx != null && mv(e, e.tx, e.ty, dt, f.sp, 4)) { e.tx = null; e.wGo = 0; }
   if (e.tl <= 0) e.ta = e.a;
   e.tur = angStep(e.tur == null ? e.a : e.tur, e.ta == null ? e.a : e.ta, 6.2 * dt);
 }
@@ -5325,7 +5348,7 @@ function gnd(e, dt) {
         const rx = Math.max(85, Math.min(WW - 85, t.x + Math.cos(ag) * need)), ry = Math.max(85, Math.min(WH - 85, t.y + Math.sin(ag) * need));
         if (!wat(rx, ry)) mv(e, rx, ry, dt, f.sp, 4);
       }
-    } else if (e.tx != null && mv(e, e.tx, e.ty, dt, f.sp, 4)) e.tx = null;
+    } else if (e.tx != null && mv(e, e.tx, e.ty, dt, f.sp, 4)) { e.tx = null; e.wGo = 0; }
     if (f.rng && !(e.empT > 0) && e.cd <= 0 && (!f.ammo || e.ammo > 0)) {
       const td_ = t ? H2(t.x - e.x, t.y - e.y) : 1e9;
       const o = (t && e.manT) ? (can(f, t) && !stl(t) && td_ < f.rng && (!f.minRng || td_ >= f.minRng) ? t : null)
@@ -5401,6 +5424,17 @@ function fly(e, dt) {
     if (e.tx != null) { e.st = 'go'; e.ins = 0; e.ocx = null; }
     else if (e.ammo <= 0 && !f.awx) { e.st = 'ret'; e.ocx = null; }
     else {
+      if (f.heli) {
+        e.bank = 0;
+        if (!(e.hk > 0) && e.ammo > 0) {
+          const o = near(e, f.rng, f);
+          if (o) {
+            e.a = angStep(e.a, Math.atan2(o.y - e.y, o.x - e.x), f.tr * dt);
+            if (e.cd <= 0) _fireHeli(e, o, f);
+          }
+        }
+        return;
+      }
       const OR = 160;
       if (e.ocx == null) {
         e.od = (e.bank || 0) < 0 ? -1 : 1;
@@ -5416,8 +5450,6 @@ function fly(e, dt) {
               .sort((a, b) => H2(a.x - e.x, a.y - e.y) - H2(b.x - e.x, b.y - e.y))[0];
             if (dt_) _fireSead(e, dt_, f);
           }
-        } else if (f.heli) {
-          if (e.cd <= 0 && e.ammo > 0) { const o = near(e, f.rng, f); if (o) _fireHeli(e, o, f); }
         } else if (f.rng && e.cd <= 0) { const o = near(e, f.rng, f); if (o) shoot(e, o, f); }
       }
       return;
@@ -5462,6 +5494,7 @@ function fly(e, dt) {
       } else {
         e.bank = 0;
         if (!(e.hk > 0) && o && e.cd <= 0 && e.ammo > 0) _fireHeli(e, o, f);
+        if (!t) { e.tx = null; e.ty = null; e.st = 'orb'; }
       }
       if (e.ammo <= 0) e.st = 'ret';
       return;
@@ -6291,7 +6324,7 @@ function sepGround(dt) {
     /* اگر مدتی کنار مقصد گیر کرده (مقصد زیر نیروهای دیگر)، همان‌جا متوقف شود */
     if (e._sc) e._ct = (e._ct || 0) + dt; else e._ct = Math.max(0, (e._ct || 0) - dt);
     if (e._ct > 2.5) {
-      if (e.tx != null && !e.tgt && H2(e.tx - e.x, e.ty - e.y) < 90) { e.tx = null; e.pw = null; e.sP = null; if (df(e).ship) { e.ty = null; e._ox = null; e.st = 'idle'; } e._ct = 0; }
+      if (e.tx != null && !e.tgt && !e.wGo && H2(e.tx - e.x, e.ty - e.y) < 90) { e.tx = null; e.pw = null; e.sP = null; if (df(e).ship) { e.ty = null; e._ox = null; e.st = 'idle'; } e._ct = 0; }
       else if (e.st === 'home' && df(e).ship) { e.st = 'idle'; e.sP = null; e._ct = 0; }
     }
   }
@@ -11222,12 +11255,12 @@ requestAnimationFrame(loop);
       if (!finXY(c) || wat(c.x, c.y) || money[t] < 120 || MIN.filter(m => !m.dead && m.team === t).length >= 20) return;
       const u = by(c.id);
       if (u && u.k == 'trc' && !(u.mcd > 0)) {
-        u.tx = c.x; u.ty = c.y; u.pw = null; u.pt = 0; u.ins = 0; u.tgt = null; u.mnA = 1; u.mnX = c.x; u.mnY = c.y; u.mnT = 0;
+        u.tx = c.x; u.ty = c.y; u.wGo = 0; u.pw = null; u.pt = 0; u.ins = 0; u.tgt = null; u.mnA = 1; u.mnX = c.x; u.mnY = c.y; u.mnT = 0;
       }
     } else if (c.c == 'ST') {
       for (const i of (c.ids || [])) {
         const e = by(i); if (!e || e.b || e.hk > 0) continue;
-        e.tgt = null; e.rtg = null; e.tx = null; e.ty = null; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.pw = null; e.gx = null; e.rt = 0;
+        e.tgt = null; e.rtg = null; e.tx = null; e.ty = null; e.wGo = 0; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.pw = null; e.gx = null; e.rt = 0;
         if (df(e).ship) { e.oz = null; e.sP = null; e.st = 'idle'; }
         if (df(e).fl && !df(e).kam && (e.st == 'go' || (e.st == 'ret' && (e.ammo > 0 || df(e).awx)))) { e.st = 'orb'; e.ocx = null; }
       }
@@ -11243,7 +11276,7 @@ requestAnimationFrame(loop);
       for (const i of (c.ids || [])) {
         const e = by(i); if (!e || e.b || e.hk > 0) continue;
         const f = df(e);
-        e.tgt = null; e.rtg = null; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.gx = null; e.rt = 0;
+        e.tgt = null; e.rtg = null; e.bx = null; e.by = null; e.wGo = 0; e.mnA = 0; e.am = 0; e.gx = null; e.rt = 0;
         if (f.fl) { if ((e.st == 'go' || e.st == 'orb') && !f.kam) { e.st = 'ret'; e.ocx = null; } continue; }
         if (f.ship) { e.oz = null; e.sP = null; e.tx = null; e.ty = null; e._ox = null; e._oy = null; e.st = 'home'; continue; }
         const h = homeOf(e); if (!h) continue;
@@ -11321,7 +11354,7 @@ requestAnimationFrame(loop);
     } else if (c.c == 'AB') {
       if (!finXY(c)) return;
       const valid = (c.ids || []).map(by).filter(e => e && e.k == 'art' && !window.isLocked(e));
-      for (const e of valid) { e.bx = c.x; e.by = c.y; e.tgt = null; e.tx = null; e.ty = null; }
+      for (const e of valid) { e.bx = c.x; e.by = c.y; e.tgt = null; e.tx = null; e.ty = null; e.wGo = 0; }
     } else if (c.c == 'RP') {
       const b = by(c.id);
       if (b && (b.k == 'gnd' || b.k == 'yard')) {
@@ -11338,10 +11371,10 @@ requestAnimationFrame(loop);
       if (!tg && !fr && !finXY(c)) return;
       for (const [ix, e] of valid.entries()) {
         const f = df(e);
-        if (e.k == 'art' && c.am && !tg) { e.bx = c.x; e.by = c.y; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; e.rtg = null; }
-        else if ((e.k == 'rep' && fr && fr !== e && (fr.b || !df(fr).fl) && !df(fr).ship) || (e.k == 'rb' && fr && fr !== e && df(fr).ship)) { e.rtg = fr; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; if (e.k == 'rb') { e.st = 'idle'; e.sP = null; e._ox = null; e._oy = null; } }
-        else if (tg && can(f, tg) && (f.rng || f.bomb || f.kam || f.crash) && (!f.sead || window.isDef(tg))) { if (e.k == 'art') { e.bx = null; e.by = null; } e.tgt = tg; e.manT = 1; e.at = null; e.aT = null; e.tx = tg.x; e.ty = tg.y; e.rtg = null; }
-        else { if (e.k == 'art') { e.bx = null; e.by = null; } e.tgt = null; e.manT = 0; e.at = null; e.aT = null; e.rtg = null; if (!finXY(c)) continue; const p = FM2(ix, valid.length, c.x, c.y, f); e.tx = p[0]; e.ty = p[1]; }
+        if (e.k == 'art' && c.am && !tg) { e.bx = c.x; e.by = c.y; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; e.wGo = 0; e.rtg = null; }
+        else if ((e.k == 'rep' && fr && fr !== e && (fr.b || !df(fr).fl) && !df(fr).ship) || (e.k == 'rb' && fr && fr !== e && df(fr).ship)) { e.rtg = fr; e.tgt = null; e.manT = 0; e.tx = null; e.ty = null; e.wGo = 0; if (e.k == 'rb') { e.st = 'idle'; e.sP = null; e._ox = null; e._oy = null; } }
+        else if (tg && can(f, tg) && (f.rng || f.bomb || f.kam || f.crash) && (!f.sead || window.isDef(tg))) { if (e.k == 'art') { e.bx = null; e.by = null; } e.tgt = tg; e.manT = 1; e.at = null; e.aT = null; e.tx = f.fl ? tg.x : null; e.ty = f.fl ? tg.y : null; if (f.ship) { e.st = 'idle'; e.oz = null; e.sP = null; e._ox = null; e._oy = null; } e.wGo = 0; e.rtg = null; }
+        else { if (e.k == 'art') { e.bx = null; e.by = null; } e.tgt = null; e.manT = 0; e.at = null; e.aT = null; e.rtg = null; if (!finXY(c)) continue; const wg = (!tg && !fr && !c.ai && !f.fl && !f.ship && wat(c.x, c.y)) ? 1 : 0; const p = FM2(ix, valid.length, c.x, c.y, f, wg); e.tx = p[0]; e.ty = p[1]; e.wGo = wg; }
         e.mnA = 0; e.am = c.am ? 1 : 0; e.pw = null; e.pt = 0; e.ins = 0;
         if (e.st == 'ret' && (e.ammo > 0 || f.awx)) e.st = 'go';
       }
@@ -11825,7 +11858,7 @@ requestAnimationFrame(loop);
   }
   const cst = k => BT[k] ? window.bCost(1, k) : window.uCost(1, k);
   const nearest = (arr, p) => { let b = null, bd = 1e18; for (const o of arr) { const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2; if (d < bd) { bd = d; b = o; } } return b; };
-  function aiOrder(units, px, py, tid, am) { if (units.length) XC(1, { c: 'O', ids: units.map(e => e.id), x: px, y: py, tid: tid || 0, am: am ? 1 : 0 }); }
+  function aiOrder(units, px, py, tid, am) { if (units.length) XC(1, { c: 'O', ids: units.map(e => e.id), x: px, y: py, tid: tid || 0, am: am ? 1 : 0, ai: 1 }); }
   const isNavMap = () => !!(window.curBio && window.curBio().id === 'archipelago');
   const isDesMap = () => !!(window.curBio && window.curBio().id === 'desert');
 
@@ -12254,7 +12287,7 @@ requestAnimationFrame(loop);
     }
     aiOrder(grp.filter(e => idle(e) && !inWave(e) && !intr.length && (!isNavMap() || !COMP || COMP[cof(e.x, e.y)] === hqComp) && H2(e.x - rally[0], e.y - rally[1]) > 140 && !RND.some(z => H2(e.x - z.x, e.y - z.y) < 120)), rally[0], rally[1], 0, 0);
 
-    const airs = my.filter(e => !window.isLocked(e) && (e.k == 'f35' || e.k == 'f22' || e.k == 'hel' || e.k == 'sead' || e.k == 'b2' || e.k == 'b52' || e.k == 'aln') && e.ammo > 0 && ((e.st == 'idle' && e.tx == null) || (e.k == 'hel' && e.st == 'go' && !e.tgt && e.tx != null && H2(e.tx - e.x, e.ty - e.y) <= 50)));
+    const airs = my.filter(e => !window.isLocked(e) && (e.k == 'f35' || e.k == 'f22' || e.k == 'hel' || e.k == 'sead' || e.k == 'b2' || e.k == 'b52' || e.k == 'aln') && e.ammo > 0 && ((e.st == 'idle' || (e.k == 'hel' && e.st == 'orb')) && e.tx == null));
     const launchAirStrike = force => {
       if (!L.air || !airs.length) return 0;
       if (!fb.length) {
