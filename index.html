@@ -5558,7 +5558,7 @@ function fly(e, dt) {
     mv(e, e.x + Math.cos(e.a) * 99, e.y + Math.sin(e.a) * 99, dt, f.sp, f.tr);
     return;
   }
-  mv(e, h.x, h.y, dt, f.sp, f.tr);
+  mv(e, h.x, h.y, dt, f.sp, H2(h.x - e.x, h.y - e.y) < 160 ? f.tr * 4 : f.tr); /* چرخش تندتر در فرود تا دور باند قفل نشود */
   if (H2(h.x - e.x, h.y - e.y) < 26) {
     e.st = 'idle'; e.bank = 0; e.ammo = f.ammo; e.jm = f.aam || 0; e.jcd = 0; e.tx = null; e.tgt = null;
     if (h.k != 'cv') { e.x = h.x + (e.ox || 0); e.y = h.y + (e.oy || 0); e.a = -PI / 2; }
@@ -6325,7 +6325,13 @@ function sepGround(dt) {
     if (e._sc) e._ct = (e._ct || 0) + dt; else e._ct = Math.max(0, (e._ct || 0) - dt);
     if (e._ct > 2.5) {
       if (e.tx != null && !e.tgt && !e.wGo && H2(e.tx - e.x, e.ty - e.y) < 90) { e.tx = null; e.pw = null; e.sP = null; if (df(e).ship) { e.ty = null; e._ox = null; e.st = 'idle'; } e._ct = 0; }
-      else if (e.st === 'home' && df(e).ship) { e.st = 'idle'; e.sP = null; e._ct = 0; }
+      else if (e.st === 'home' && df(e).ship) {
+        /* برخورد در میانهٔ راه بازگشت را لغو نکند: فقط کنار اسکله، یا وقتی در نزدیکی آن دیگر جلو نمی‌رود */
+        const y = yardOf(e), d = y && dockOf(y), q = d ? H2(d[0] - e.x, d[1] - e.y) : 0;
+        if (q < 90 + e.r * 2 || (q < 700 && e._hq != null && q > e._hq - 20)) { e.st = 'idle'; e.sP = null; e._hq = null; }
+        else e._hq = q;
+        e._ct = 0;
+      }
     }
   }
 }
@@ -11260,7 +11266,7 @@ requestAnimationFrame(loop);
     } else if (c.c == 'ST') {
       for (const i of (c.ids || [])) {
         const e = by(i); if (!e || e.b || e.hk > 0) continue;
-        e.tgt = null; e.rtg = null; e.tx = null; e.ty = null; e.wGo = 0; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.pw = null; e.gx = null; e.rt = 0;
+        e.tgt = null; e.manT = 0; e.rtg = null; e.tx = null; e.ty = null; e.wGo = 0; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.pw = null; e.gx = null; e.rt = 0;
         if (df(e).ship) { e.oz = null; e.sP = null; e.st = 'idle'; }
         if (df(e).fl && !df(e).kam && (e.st == 'go' || (e.st == 'ret' && (e.ammo > 0 || df(e).awx)))) { e.st = 'orb'; e.ocx = null; }
       }
@@ -11276,9 +11282,9 @@ requestAnimationFrame(loop);
       for (const i of (c.ids || [])) {
         const e = by(i); if (!e || e.b || e.hk > 0) continue;
         const f = df(e);
-        e.tgt = null; e.rtg = null; e.bx = null; e.by = null; e.wGo = 0; e.mnA = 0; e.am = 0; e.gx = null; e.rt = 0;
+        e.tgt = null; e.manT = 0; e.rtg = null; e.bx = null; e.by = null; e.wGo = 0; e.mnA = 0; e.am = 0; e.gx = null; e.rt = 0;
         if (f.fl) { if ((e.st == 'go' || e.st == 'orb') && !f.kam) { e.st = 'ret'; e.ocx = null; } continue; }
-        if (f.ship) { e.oz = null; e.sP = null; e.tx = null; e.ty = null; e._ox = null; e._oy = null; e.st = 'home'; continue; }
+        if (f.ship) { e.oz = null; e.sP = null; e.tx = null; e.ty = null; e._ox = null; e._oy = null; e._hq = null; e.st = 'home'; continue; }
         const h = homeOf(e); if (!h) continue;
         if (!grp.has(h)) grp.set(h, []);
         grp.get(h).push(e);
