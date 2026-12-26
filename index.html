@@ -6584,7 +6584,7 @@ function upd(dt) {
     const L = E.filter(o => !o.dead && o.team !== n.team && H2(o.x - n.x, o.y - n.y) <= fr + o.r).sort((a, b) => H2(a.x - n.x, a.y - n.y) - H2(b.x - n.x, b.y - n.y));
     const prevAt = lastAtkTeam; lastAtkTeam = n.team;
     const nuNow = performance.now();
-    for (const o of L) { if (over) break; if (!o.dead && !(o.imm > 0) && !(o.b && IMMU[o.team] > nuNow)) { if (window.STATS && STATS.teams[n.team]) STATS.teams[n.team].dmg += Math.max(0, o.hp); o.hp = 0; kill(o); } }
+    for (const o of L) { if (over) break; /* موج اتمی هر هدف را فقط یک بار، لحظهٔ رسیدن، بررسی می‌کند */ const seen = n.seen || (n.seen = new Set()); if (seen.has(o.id)) continue; seen.add(o.id); if (!o.dead && !(o.imm > 0) && !(o.b && IMMU[o.team] > nuNow)) { if (window.STATS && STATS.teams[n.team]) STATS.teams[n.team].dmg += Math.max(0, o.hp); o.hp = 0; kill(o); } }
     lastAtkTeam = prevAt;
     for (const m of M) if (!m.dead && !m.nk && m.team !== n.team) { const q = mpos(m); if (H2(q[2] - n.x, q[3] - n.y) <= fr) m.dead = 1; }
     if (n.t >= NK_T) NU.splice(i, 1);
@@ -8591,7 +8591,7 @@ function hud() {
 
   if (mode) {
     const bm = mode.t == 'b', mk = mode.k, btInfo = bm ? BT[mk] : null;
-    const mTitle = bm ? ('ساخت ' + (btInfo ? btInfo.n : '')) : mk == 'rally' ? 'تعیین نقطهٔ تجمع' : mk == 'art' ? 'بمباران توپخانه' : mk == 'nuke' ? 'بمب اتم' : mk == 'emp' ? 'کور کردن پدافند' : mk == 'dis' ? 'اختلال در ساختمان/ماشین' : mk == 'scan' ? 'اسکن منطقه' : mk == 'hack' ? 'هک تولیدی' : mk == 'gatk' ? (sel[0] && sel[0].k == 'nuk' ? 'اتم همگانی' : sel[0] && (sel[0].k == 'mis' || sel[0].k == 'hyp') ? 'شلیک همگانی' : units.length > 1 ? 'حملهٔ همگانی' : 'حمله به هدف') : mk == 'hyp' ? 'شلیک هایپرسونیک' : (mk == 'mis' || mk == 'ml') ? 'شلیک موشک' : mk == 'dr' ? 'پرتاب شاهد' : 'هدف‌گیری';
+    const mTitle = bm ? ('ساخت ' + (btInfo ? btInfo.n : '')) : mk == 'rally' ? 'تعیین نقطهٔ تجمع' : mk == 'art' ? 'بمباران توپخانه' : mk == 'nuke' ? 'بمب اتم' : mk == 'emp' ? 'کور کردن پدافند' : mk == 'dis' ? 'اختلال در ساختمان/ماشین' : mk == 'scan' ? 'اسکن منطقه' : mk == 'hack' ? 'هک تولیدی' : mk == 'gatk' ? (sel[0] && sel[0].k == 'nuk' ? 'اتم همگانی' : sel[0] && sel[0].k == 'drone' ? 'تغییر هدف' : sel[0] && (sel[0].k == 'mis' || sel[0].k == 'hyp') ? 'شلیک همگانی' : units.length > 1 ? 'حملهٔ همگانی' : 'حمله به هدف') : mk == 'hyp' ? 'شلیک هایپرسونیک' : (mk == 'mis' || mk == 'ml') ? 'شلیک موشک' : mk == 'dr' ? 'پرتاب شاهد' : 'هدف‌گیری';
     h = `<div class="shd"><span>${btInfo ? btInfo.i : '🎯'} ${mTitle}</span></div><div class="sgrid"><button class="full cancel-btn" onclick="mode=null;hud()">✕ ${bm ? 'لغو ساخت' : 'لغو'}</button></div>`;
   } else if (s) {
     const sInfo = BT[s.k] || UT[s.k] || {};
@@ -8662,8 +8662,9 @@ function hud() {
     const k0 = units[0].k, same = units.every(e => e.k === k0), uName = (UT[k0] && UT[k0].n) || k0;
     const uTitle = same ? (units.length > 1 ? fa(units.length) + ' × ' + uName : uName) : fa(units.length) + ' واحد رزمی';
     h += `<div class="shd"><span>${uTitle}</span><button class="cancel-btn" onclick="clearSel()">✕ لغو</button></div><div class="sgrid">`;
-    h += `<button class="act-btn" onclick="stopSel()">⏹ توقف</button><button class="act-btn" onclick="retreatSel()">↩ بازگشت</button>`;
-    const atkT = units.length > 1 ? 'حملهٔ همگانی' : 'حمله به هدف', lkU = units.filter(e => LK(e.k)), onlyLK = lkU.length > 0 && lkU.length === units.length, onlyToy = units.every(e => e.k == 'toy');
+    const onlyKam = units.every(e => df(e).kam);
+    h += onlyKam ? '<div class="scat" style="grid-column:1/-1">پهپاد انتحاری: بازگشت ندارد، فقط هدفش عوض می‌شود</div>' : `<button class="act-btn" onclick="stopSel()">⏹ توقف</button><button class="act-btn" onclick="retreatSel()">↩ بازگشت</button>`;
+    const atkT = onlyKam ? 'تغییر هدف' : units.length > 1 ? 'حملهٔ همگانی' : 'حمله به هدف', lkU = units.filter(e => LK(e.k)), onlyLK = lkU.length > 0 && lkU.length === units.length, onlyToy = units.every(e => e.k == 'toy');
     if (onlyLK) {
       h += lkU.some(e => e.mcd <= 0) ? B('gAtkMode()', '⚔ ' + atkT, 300, false, 'full atk-btn') : '<button class="full" disabled><span>⚔ ' + atkT + '</span><small>شارژ ' + fa(Math.ceil(Math.min(...lkU.map(e => e.mcd)))) + ' ث</small></button>';
     } else if (onlyToy) {
@@ -8748,7 +8749,7 @@ function hud() {
   if (hn) {
     const hnDisp = (mode || FM.t > 0) ? 'flex' : 'none';
     if (hn.style.display !== hnDisp) hn.style.display = hnDisp;
-    const hnTx = FM.t > 0 ? FM.m : am ? (am.i + ' ' + am.n + ': ' + (am.mv ? 'مقصد را بزن' : 'هدف را بزن') + ' (' + fa(amCnt) + ' آماده)') : mode ? (mode.t == 'b' ? 'برای ساخت، روی زمین مجاز بزن' : mode.k == 'rally' ? '🚩 روی نقشه بزن تا نیروهای جدید خودکار به آن نقطه بروند' : mode.k == 'art' ? '💥 هر نقطه‌ای از نقشه (حتی نقاط کور) را بزن تا توپخانه ۵ گلوله رگباری شلیک کند' : mode.k == 'nuke' ? '☢️ هدف را بزن؛ یک‌سوم نقشه نابود می‌شود' : mode.k == 'emp' ? '⚡ روی ساختمان پدافند، ضدهوایی، تاد یا ناوشکن دشمن بزن؛ ۱۲ ثانیه کور می‌شود' : mode.k == 'dis' ? '🌀 روی ساختمان (به‌جز مقر) یا نیروی زمینی/دریایی دشمن بزن؛ ۱۵ ثانیه مختل می‌شود' : mode.k == 'scan' ? '📡 مرکز اسکن را روی نقشه بزن' : mode.k == 'hack' ? '🕶️ روی تولیدیِ دشمن بزن' : mode.k == 'gatk' ? (sel[0] && sel[0].k == 'nuk' ? '☢️ هدف را بزن؛ همهٔ بمب‌های آماده شلیک می‌شوند' : 'روی دشمن یا نقطهٔ نقشه بزن') : 'هدف را بزن') : '';
+    const hnTx = FM.t > 0 ? FM.m : am ? (am.i + ' ' + am.n + ': ' + (am.mv ? 'مقصد را بزن' : 'هدف را بزن') + ' (' + fa(amCnt) + ' آماده)') : mode ? (mode.t == 'b' ? 'برای ساخت، روی زمین مجاز بزن' : mode.k == 'rally' ? '🚩 روی نقشه بزن تا نیروهای جدید خودکار به آن نقطه بروند' : mode.k == 'art' ? '💥 هر نقطه‌ای از نقشه (حتی نقاط کور) را بزن تا توپخانه ۵ گلوله رگباری شلیک کند' : mode.k == 'nuke' ? '☢️ هدف را بزن؛ یک‌سوم نقشه نابود می‌شود' : mode.k == 'emp' ? '⚡ روی ساختمان پدافند، ضدهوایی، تاد یا ناوشکن دشمن بزن؛ ۱۲ ثانیه کور می‌شود' : mode.k == 'dis' ? '🌀 روی ساختمان (به‌جز مقر) یا نیروی زمینی/دریایی دشمن بزن؛ ۱۵ ثانیه مختل می‌شود' : mode.k == 'scan' ? '📡 مرکز اسکن را روی نقشه بزن' : mode.k == 'hack' ? '🕶️ روی تولیدیِ دشمن بزن' : mode.k == 'gatk' ? (sel[0] && sel[0].k == 'nuk' ? '☢️ هدف را بزن؛ همهٔ بمب‌های آماده شلیک می‌شوند' : sel[0] && sel[0].k == 'drone' ? '🎯 هدف تازهٔ شاهد را بزن' : 'روی دشمن یا نقطهٔ نقشه بزن') : 'هدف را بزن') : '';
     if (hn.textContent !== hnTx) hn.textContent = hnTx;
   }
   const aj = $('atkJump'), ajDisp = (started && !over && ATK_A.length > 0) ? 'flex' : 'none';
@@ -8914,7 +8915,7 @@ window.hideAct = id => { if (over || !started || (window.SOLO && paused)) return
 function gAttack(px, py) {
   const u = sel.filter(e => !e.dead); if (!u.length) return;
   const t = pick(1, px, py); let n = 0; const w = [];
-  const ML = u.filter(e => e.k == 'mis' || e.k == 'hyp' || LK(e.k)), NU_ = u.filter(e => e.k == 'nuk'), TY_ = u.filter(e => e.k == 'toy'), AR_ = u.filter(e => e.k == 'art' && e.ammo > 0 && !(e.hk > 0)), OT = u.filter(e => !e.b && e.k != 'toy' && e.k != 'art' && !LK(e.k) && (df(e).rng || df(e).bomb || df(e).crash));
+  const ML = u.filter(e => e.k == 'mis' || e.k == 'hyp' || LK(e.k)), NU_ = u.filter(e => e.k == 'nuk'), TY_ = u.filter(e => e.k == 'toy'), AR_ = u.filter(e => e.k == 'art' && e.ammo > 0 && !(e.hk > 0)), OT = u.filter(e => !e.b && e.k != 'toy' && e.k != 'art' && !LK(e.k) && (df(e).rng || df(e).bomb || df(e).crash || df(e).kam));
   if (ML.length) {
     let c = 0;
     for (const e of ML) { const mc = e.k == 'hyp' ? 600 : 300; if (e.mcd > 0 || e.hk > 0) continue; if (money[0] < mc) continue; ACT({ c: 'M', id: e.id, x: px, y: py }); c++; }
@@ -10212,7 +10213,7 @@ requestAnimationFrame(loop);
     } else if (c.c === 'ST' && c.ids) {
       for (let i = 0; i < c.ids.length; i++) {
         const e = _gEntMap.get(c.ids[i]);
-        if (e && !e.b && !e.team && !window.isLocked(e)) { e.tx = null; e.ty = null; e.vx = 0; e.vy = 0; e._optT = now + 220; }
+        if (e && !e.b && !e.team && !df(e).kam && !window.isLocked(e)) { e.tx = null; e.ty = null; e.vx = 0; e.vy = 0; e._optT = now + 220; }
       }
     } else if (c.c === 'RP' && c.id) {
       const b = _gEntMap.get(c.id);
@@ -11265,7 +11266,7 @@ requestAnimationFrame(loop);
       }
     } else if (c.c == 'ST') {
       for (const i of (c.ids || [])) {
-        const e = by(i); if (!e || e.b || e.hk > 0) continue;
+        const e = by(i); if (!e || e.b || e.hk > 0 || df(e).kam) continue; /* شاهد یک‌طرفه است: توقف ندارد */
         e.tgt = null; e.manT = 0; e.rtg = null; e.tx = null; e.ty = null; e.wGo = 0; e.bx = null; e.by = null; e.mnA = 0; e.am = 0; e.pw = null; e.gx = null; e.rt = 0;
         if (df(e).ship) { e.oz = null; e.sP = null; e.st = 'idle'; }
         if (df(e).fl && !df(e).kam && (e.st == 'go' || (e.st == 'ret' && (e.ammo > 0 || df(e).awx)))) { e.st = 'orb'; e.ocx = null; }
@@ -11280,7 +11281,7 @@ requestAnimationFrame(loop);
         return b || hq;
       };
       for (const i of (c.ids || [])) {
-        const e = by(i); if (!e || e.b || e.hk > 0) continue;
+        const e = by(i); if (!e || e.b || e.hk > 0 || df(e).kam) continue; /* شاهد بازگشت ندارد و قفل هدفش هم نباید پاک شود */
         const f = df(e);
         e.tgt = null; e.manT = 0; e.rtg = null; e.bx = null; e.by = null; e.wGo = 0; e.mnA = 0; e.am = 0; e.gx = null; e.rt = 0;
         if (f.fl) { if ((e.st == 'go' || e.st == 'orb') && !f.kam) { e.st = 'ret'; e.ocx = null; } continue; }
