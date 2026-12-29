@@ -4058,7 +4058,7 @@ function step(e, tx, ty, dt, sp, tr) {
   let h = e.a, ok = 0;
   for (const o of [0, .45, -.45, .9, -.9, 1.4, -1.4]) {
     const q = e.a + o, nx = e.x + Math.cos(q) * (s + 8), ny = e.y + Math.sin(q) * (s + 8);
-    if (sea || (!wat(nx, ny) && !wat((nx + e.x) / 2, (ny + e.y) / 2))) { h = q; ok = 1; break; }
+    if (sea || (!wat(nx, ny) && !wat((nx + e.x) / 2, (ny + e.y) / 2) && !wat(e.x + Math.cos(q) * s, e.y + Math.sin(q) * s))) { h = q; ok = 1; break; } /* نقطهٔ فرود همین گام هم باید خشکی باشد */
   }
   if (!ok) return 0;
   e.x = Math.max(8, Math.min(WW - 8, e.x + Math.cos(h) * s));
@@ -4130,7 +4130,7 @@ function mv(e, tx, ty, dt, sp, tr) {
   }
   const w = e.pw;
   if (!w || !w.length) { e.pw = null; return 1; }
-  while (w.length > 1 && H2(w[0][0] - e.x, w[0][1] - e.y) < 16) w.shift();
+  while (w.length > 1 && (H2(w[0][0] - e.x, w[0][1] - e.y) < 16 || (e._sc && H2(w[0][0] - e.x, w[0][1] - e.y) < e.r * 2.5 && clr([e.x, e.y], w[1])))) w.shift(); /* ازدحام دور نقطهٔ میانی مسیر گره نشود */
   const ox = e.x, oy = e.y, r = step(e, w[0][0], w[0][1], dt, sp, tr);
   e.stk = H2(e.x - ox, e.y - oy) < sp * dt * .3 ? (e.stk || 0) + dt : 0;
   if (r) {
@@ -4265,7 +4265,9 @@ function sail(e, tx, ty, dt, arr) {
     }
   }
   const w = (e.sP && e.sP.length) ? e.sP : (e.sP = [[tx, ty]]);
-  while (w.length > 1 && H2(w[0][0] - e.x, w[0][1] - e.y) < f.r + 14) w.shift();
+  /* نقطهٔ نزدیکِ مسیر فقط وقتی حذف شود که خط مستقیم تا نقطهٔ بعدی تماماً قابل کشتیرانی باشد، وگرنه کشتی به ساحل می‌خورد و می‌ماند */
+  const lineNav = q => { for (let i = 1, n = Math.ceil(H2(q[0] - e.x, q[1] - e.y) / 10); i <= n; i++) if (!nav[cof(e.x + (q[0] - e.x) * i / n, e.y + (q[1] - e.y) * i / n)]) return false; return true; };
+  while (w.length > 1 && H2(w[0][0] - e.x, w[0][1] - e.y) < f.r + 14 && (H2(w[0][0] - e.x, w[0][1] - e.y) < 8 || lineNav(w[1]))) w.shift();
   const p = w[0], dx = p[0] - e.x, dy = p[1] - e.y, L = Math.hypot(dx, dy);
   if (w.length === 1 && L < (arr || 20)) { e.sP = null; e.sV = (e.sV || 0) * .9; return 1; }
   const want = Math.atan2(dy, dx), curA = Number.isFinite(e.a) ? e.a : want;
