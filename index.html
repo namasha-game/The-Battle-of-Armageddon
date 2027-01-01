@@ -759,7 +759,7 @@ html.lowfx #atkJump { animation: none; }
     <div class="res-box"><div class="pill" id="mn">💰 ۰</div><div class="pill-sub" id="inc">+۰/ث</div></div>
     <div class="top-tools">
       <button type="button" onclick="armyAll()" title="انتخاب کل ارتش">🪖 ارتش</button>
-      <button type="button" onclick="var m=window.$&&$('mm');if(m)m.style.display=m.style.display==='none'?'':'none'" title="نقشه">🗺</button>
+      <button type="button" onclick="toggleMiniMap()" title="نقشه">🗺</button>
       <button type="button" onclick="zoomBy(1/1.18)" title="کوچک‌نمایی">➖</button>
       <button type="button" onclick="zoomBy(1.18)" title="بزرگ‌نمایی">➕</button>
       <span id="mpping" class="mp-ping" style="display:none">📶 --</span>
@@ -4185,9 +4185,9 @@ const yardOf = e => {
   return b;
 };
 
-function nsnap(nav, px, py, rad) {
+function nsnap(nav, px, py, rad, okk) {
   if (!nav) return -1;
-  const c = cof(px, py); if (nav[c]) return c;
+  const c = cof(px, py); if (nav[c] && (!okk || okk(c))) return c;
   const gx = c % NX, gy = (c / NX) | 0; let b = -1, bd = 1e9;
   for (let r = 1; r <= rad; r++) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -4195,7 +4195,7 @@ function nsnap(nav, px, py, rad) {
       const nx = gx + dx, ny = gy + dy;
       if (nx < 0 || ny < 0 || nx >= NX || ny >= NY) continue;
       const k = ny * NX + nx;
-      if (nav[k] && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; b = k; }
+      if (nav[k] && (!okk || okk(k)) && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; b = k; }
     }
     if (b >= 0) return b;
   }
@@ -4213,7 +4213,11 @@ function seaPath(nav, x0, y0, x1, y1) {
     return true;
   };
   if (nav[cof(x0, y0)] && nav[cof(x1, y1)] && ok([x0, y0], [x1, y1])) return [[x1, y1]];
-  const s = nsnap(nav, x0, y0, 12), g = nsnap(nav, x1, y1, 45);
+  /* ناو (NV3): مبدأ و مقصد باید در دریای اصلی باشند؛ مقصدِ داخل حوضچهٔ جدامانده مسیر را null می‌کرد و ناو به ساحل می‌کوبید */
+  let cm = nav === NV3 ? navComp(nav) : null;
+  let s = cm ? nsnap(nav, x0, y0, 12, k => cm.sz[cm.lab[k]] >= MINSEA) : -1;
+  if (s < 0) { cm = null; s = nsnap(nav, x0, y0, 12); }
+  const g = s < 0 ? -1 : nsnap(nav, x1, y1, cm && wat(x1, y1) ? 200 : 45, cm && (k => cm.lab[k] === cm.lab[s]));
   if (s < 0 || g < 0) return null;
   const maxN = NX * NY;
   if (++pst >= 0xFFFFFFFE) { PS.fill(0); pst = 1; }
@@ -4235,7 +4239,7 @@ function seaPath(nav, x0, y0, x1, y1) {
   cells.reverse();
   const pts = [[x0, y0]];
   for (const k of cells) pts.push([(k % NX) * G + G / 2, ((k / NX) | 0) * G + G / 2]);
-  if (nav[cof(x1, y1)]) pts.push([x1, y1]);
+  if (nav[cof(x1, y1)] && (!cm || cm.lab[cof(x1, y1)] === cm.lab[s])) pts.push([x1, y1]);
   const out = []; let c = 0;
   while (c < pts.length - 1) {
     let f = pts.length - 1;
@@ -8419,6 +8423,14 @@ if (_mmEl) _mmEl.onpointerdown = e => {
   cl();
 };
 
+/* دکمهٔ 🗺: بستن و باز کردن مینی‌مپ */
+function toggleMiniMap() {
+  if (!_mmEl) return;
+  const show = _mmEl.style.display === 'none';
+  _mmEl.style.display = show ? '' : 'none';
+  if (show) mini(); // هنگام بسته بودن رسم نمی‌شود؛ پس بلافاصله تازه شود
+}
+
 /* ============================================================================
  * ۵-ب. رابط کاربری HUD، چیپ‌های سریع (#qf)، کنترل‌های لمسی/ماوس و حلقهٔ اصلی (فاز ۱۱)
  *      تنظیم‌شده به صورت اختصاصی برای نبرد دونفره (۲ تیم)
@@ -8648,7 +8660,7 @@ function hud() {
     if (!s.b && s.k == 'cv') g += sellBtn([s]);
     if (s.b && BT[s.k] && E.filter(o => !o.team && o.b && !o.dead).length > 1) {
       const hpR = (Number.isFinite(s.mh) && s.mh > 0 && Number.isFinite(s.hp)) ? Math.max(.1, Math.min(1, s.hp / s.mh)) : .1;
-      let sv = Math.max(25, Math.floor((s.paid || BT[s.k].c) * .5 * hpR));
+      let sv = Math.max(25, Math.floor(((s.paid || BT[s.k].c) - (s.k === 'nuk' && s.ammo <= 0 ? 15000 : 0)) * .5 * hpR));
       if (s.k == 'air') for (const o of E) if (!o.dead && o.home === s && o.st === 'idle') sv += window.unitSV(o);
       const bSig = 'B:' + s.id, bArm = SELLARM.sig === bSig && performance.now() - SELLARM.t < 4000;
       g += `<button class="full${bArm ? ' atk-btn' : ''}" onclick="sellB(${s.id})">${bArm ? '⚠️ تأیید فروش ' : '♻️ فروش '}(+${fa(sv)} 💰)</button>`;
@@ -11223,7 +11235,7 @@ requestAnimationFrame(loop);
           return;
         }
         const rHp = b.mh > 0 ? Math.max(.1, Math.min(1, b.hp / b.mh)) : .1;
-        let sv = Math.max(25, Math.floor((b.paid || bf.c) * .5 * rHp));
+        let sv = Math.max(25, Math.floor(((b.paid || bf.c) - (b.k === 'nuk' && b.ammo <= 0 ? 15000 : 0)) * .5 * rHp));
         if (b.k == 'air') for (const o of E) if (!o.dead && o.home === b && o.st == 'idle') { sv += window.unitSV(o); o.dead = 1; o.hp = 0; }
         money[t] += sv; b.dead = 1; b.hp = 0; bfx(b.x, b.y, 28, 0, t);
       }
